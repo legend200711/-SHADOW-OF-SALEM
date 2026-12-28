@@ -7,8 +7,11 @@
 
 import { initializeApp }             from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
 import { getAuth }                   from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
-import { getFirestore }              from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { getAnalytics, isSupported } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-analytics.js';
+import {
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+}                                    from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
 // ─── DIAGNOSTIC: confirm firebase.js module loaded ────────────
 console.log('[Firebase] firebase.js module executing — SDK 12.19.0');
@@ -48,10 +51,14 @@ try {
 }
 
 try {
-  db = getFirestore(app);
+  // Keep loaded data in IndexedDB so the app has content when offline.
+  // Falls back to memory automatically where IndexedDB is unavailable.
+  db = initializeFirestore(app, {
+    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  });
   console.log('[Firebase] Firestore initialized');
 } catch (e) {
-  console.error('[Firebase] getFirestore FAILED');
+  console.error('[Firebase] initializeFirestore FAILED');
   console.error('[Firebase] code:', e.code);
   console.error('[Firebase] message:', e.message);
   console.error(e);
@@ -60,5 +67,10 @@ try {
 
 export { auth, db };
 
-// Analytics is optional (blocked in some privacy contexts)
-isSupported().then(yes => { if (yes) getAnalytics(app); }).catch(() => {});
+// Analytics is optional. Loaded dynamically so that being offline, or an ad
+// blocker refusing the file, can't stop the app from starting.
+if (navigator.onLine) {
+  import('https://www.gstatic.com/firebasejs/12.19.0/firebase-analytics.js')
+    .then(async ({ getAnalytics, isSupported }) => { if (await isSupported()) getAnalytics(app); })
+    .catch(() => {});
+}

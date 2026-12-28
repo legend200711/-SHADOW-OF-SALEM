@@ -23,6 +23,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   setDoc,
   addDoc,
   updateDoc,
@@ -229,7 +230,9 @@ function clean(obj) {
 // ─── Seed Firestore (run once when creations collection is empty) ──
 
 async function maybeSeedFirestore() {
-  const snap = await getDocs(query(collection(db, 'creations'), limit(1)));
+  // Must ask the server: offline, an empty local cache would look like an empty
+  // database and queue seed writes that later overwrite real documents.
+  const snap = await getDocsFromServer(query(collection(db, 'creations'), limit(1)));
   if (!snap.empty) return; // already seeded
 
   const batch = writeBatch(db);
@@ -487,9 +490,10 @@ onAuthStateChanged(auth, async user => {
   // internally, so it is always safe to call them here.
   // They must run on first boot AND after login/logout so the Stream always
   // reflects the current state without a page refresh.
-  await maybeSeedFirestore().catch(e => console.warn('maybySeedFirestore skipped:', e?.code));
+  // Subscribe first so cached content appears immediately when offline.
   subscribeCreations();
   subscribeCollections();
+  maybeSeedFirestore().catch(e => console.warn('maybeSeedFirestore skipped:', e?.code));
 
   // ── Post-auth navigation (non-boot only) ──────────────────────────────────
   if (!wasBooting) {
@@ -817,6 +821,18 @@ function friendlyAuthError(code, raw) {
   return map[code] || `Something went wrong (${code || 'unknown'}). See console for details.`;
 }
 
+// ─── Offline guard ────────────────────────────────────────────
+
+/**
+ * Call at the start of any action that writes. Offline, Firestore writes stay
+ * pending until reconnect, so awaiting one would leave the UI hanging.
+ */
+function requireOnline() {
+  if (navigator.onLine) return true;
+  Toast.error("You're offline. Reconnect and try again.");
+  return false;
+}
+
 // ─── Firestore data actions ───────────────────────────────────
 
 async function fsToggleLike(creationId) {
@@ -1092,6 +1108,16 @@ const OmegaPlayer = (() => {
     }
     document.getElementById('player-title').textContent   = currentTrack.title;
     document.getElementById('player-creator').textContent = currentTrack.creator;
+
+    // Lock screen / notification / headset controls
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title:   currentTrack.title,
+        artist:  currentTrack.creator,
+        album:   'Shadow of Salem',
+        artwork: [{ src: coverSrc || 'icons/icon-512.png' }],
+      });
+    }
   }
 
   function setPlaying(playing) {
@@ -1137,6 +1163,27 @@ const OmegaPlayer = (() => {
     if (audioSrc) audio.play().catch(() => {});
   }
 
+  function prev() {
+    if (!queue.length) return;
+    if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+    queueIndex = (queueIndex - 1 + queue.length) % queue.length;
+    load(queue[queueIndex], queue, queueIndex);
+  }
+
+  if ('mediaSession' in navigator) {
+    const actions = {
+      play:          () => audio.play().catch(() => {}),
+      pause:         () => audio.pause(),
+      previoustrack: prev,
+      nexttrack:     next,
+      seekto:        d => { audio.currentTime = d.seekTime; },
+    };
+    for (const [action, handler] of Object.entries(actions)) {
+      try { navigator.mediaSession.setActionHandler(action, handler); }
+      catch (_) { /* action not supported by this browser */ }
+    }
+  }
+
   return {
     get currentTrack() { return currentTrack; },
     load,
@@ -1166,18 +1213,13 @@ const OmegaPlayer = (() => {
     },
 
     next,
-
-    prev() {
-      if (!queue.length) return;
-      if (audio.currentTime > 3) { audio.currentTime = 0; return; }
-      queueIndex = (queueIndex - 1 + queue.length) % queue.length;
-      load(queue[queueIndex], queue, queueIndex);
-    },
+    prev,
 
     close() {
       audio.pause();
       audio.src    = '';
       currentTrack = null;
+      if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
       playerEl.classList.add('hidden');
     },
 
@@ -1426,6 +1468,7 @@ function buildCreationCard(c, opts = {}) {
 // ─── Action handlers ──────────────────────────────────────────
 
 window.handleLike = async function(id) {
+  if (!requireOnline()) return;
   await fsToggleLike(id);
   const c = State.getCreation(id);
   document.querySelectorAll(`#likes-${id}`).forEach(el => {
@@ -1441,10 +1484,12 @@ window.handleLike = async function(id) {
 window.handleShare = function(id) {
   const c    = State.getCreation(id);
   const text = `Check out "${c?.title}" on Shadow of Salem`;
+  // The installed app has no address bar, so the link has to be shared here.
+  const url  = location.origin + location.pathname + pageToHash('viewer', { id });
   if (navigator.share) {
-    navigator.share({ title: c?.title, text }).catch(() => {});
+    navigator.share({ title: c?.title, text, url }).catch(() => {});
   } else {
-    navigator.clipboard?.writeText(text)
+    navigator.clipboard?.writeText(`${text}\n${url}`)
       .then(() => Toast.success('Copied to clipboard!'))
       .catch(() => Toast.info('Share: ' + text));
   }
@@ -2108,6 +2153,7 @@ window.openCreateCollectionModal = function() {
 };
 
 window.createCollection = async function() {
+  if (!requireOnline()) return;
   const name = document.getElementById('col-name')?.value?.trim();
   if (!name) { Toast.error('Please enter a collection name.'); return; }
   const desc = document.getElementById('col-desc')?.value?.trim() || '';
@@ -2260,6 +2306,7 @@ function renderFilePreview(file, type) {
 }
 
 window.submitCreation = async function(type) {
+  if (!requireOnline()) return;
   const isTextOnly = type === 'text';
   const title      = document.getElementById('upload-title')?.value?.trim();
   const description = document.getElementById('upload-desc')?.value?.trim() || '';
@@ -2504,6 +2551,7 @@ window.updateViewerLike = function(id) {
 // ─── Comments ─────────────────────────────────────────────────
 
 window.submitComment = async function(creationId) {
+  if (!requireOnline()) return;
   const input = document.getElementById('comment-input');
   const text  = input?.value?.trim();
   if (!text) return;
@@ -2612,6 +2660,7 @@ window.previewProfileFile = function(file, kind) {
 };
 
 window.saveProfile = async function() {
+  if (!requireOnline()) return;
   const name        = document.getElementById('ep-name')?.value?.trim();
   const rawUsername = document.getElementById('ep-username')?.value?.trim();
   const username    = rawUsername
@@ -2783,6 +2832,7 @@ window.openEditCreationModal = function(creationId) {
 };
 
 window.saveCreation = async function(creationId) {
+  if (!requireOnline()) return;
   const c = State.getCreation(creationId);
   if (!c) return;
   const isTextType = c.type === 'text';
@@ -2842,6 +2892,7 @@ window.confirmDeleteCreation = function(creationId) {
 };
 
 window.handleDeleteCreation = async function(creationId) {
+  if (!requireOnline()) return;
   try {
     await fsDeleteCreation(creationId);
     Modal.close();
@@ -2916,3 +2967,4 @@ document.addEventListener('DOMContentLoaded', async () => {
 // Expose to HTML onclick handlers
 window.navigate           = navigate;
 window.OmegaPlayer        = OmegaPlayer;
+window.Modal              = Modal;

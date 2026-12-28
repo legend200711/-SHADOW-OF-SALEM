@@ -33,7 +33,10 @@ shadow-of-salem/
 ├── r2-worker/      — Cloudflare Worker: secure upload auth + R2 delete endpoint
 │   ├── wrangler.jsonc
 │   └── src/index.js
-├── manifest.json   — PWA manifest
+├── manifest.json   — PWA manifest (name, icons, shortcuts, screenshots)
+├── sw.js           — Service worker: offline app shell and image cache
+├── pwa.js          — Service worker registration, install button, offline banner
+├── icons/          — App icons (source: icon.svg) and install screenshots
 └── firestore.rules — Firestore security rules
 ```
 
@@ -176,6 +179,17 @@ Presigned PUT URLs bypass bucket-level CORS, so no additional CORS configuration
 
 ---
 
+## Progressive Web App
+
+- **Installable** on Android, iOS, Windows, macOS and ChromeOS. The "Install App" button in the navigation appears when the browser supports it; on iOS it shows the Add to Home Screen steps.
+- **Works offline** after the first visit. The app opens and shows previously loaded creations, collections and your profile (Firestore persistent cache), plus the 60 most recently seen images. Audio and video still need a connection.
+- **Publishing, liking, commenting and editing** need a connection; offline they show a message instead of hanging.
+- **Deploying needs no version bump.** App files are network-first, so users get a new deploy on the next launch.
+
+When adding a new app file, add it to `APP_SHELL` in `sw.js`. When upgrading Firebase, change the version in `sw.js`, `firebase.js` and `app.js`. Service workers require HTTPS (or `localhost`).
+
+---
+
 ## Omega Player
 
 Persistent audio player at the bottom of the screen. Supports:
@@ -184,6 +198,7 @@ Persistent audio player at the bottom of the screen. Supports:
 - Volume control
 - Mini-player with artwork, title, creator
 - Queue (all audio in current session)
+- Lock screen, notification and headset controls (Media Session)
 - Keyboard shortcuts: `Space` or `K` to play/pause, `Alt+←/→` for prev/next
 - Streams audio from R2 permanent URLs — works cross-device after upload
 
