@@ -2,14 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>SHADOW OF SALEM — CREATE · DISCOVER · EXPERIENCE</title>
 <meta name="description" content="A digital creation universe. Upload, discover, and experience art, music, video, and more.">
 <meta name="theme-color" content="#000008">
 <link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Salem">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -77,6 +84,10 @@
       <span data-auth-label>Sign In</span>
     </button>
   </div>
+  <button class="nav-install hidden" type="button" data-install-app>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    <span>Install App</span>
+  </button>
 </nav>
 
 <!-- MOBILE TOP BAR -->
@@ -108,6 +119,10 @@
     <button class="nav-link" data-mobile-page="search" onclick="navigate('search');closeMobileNav()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>Search</span></button>
     <button class="nav-link" data-mobile-page="profile" onclick="navigate('profile');closeMobileNav()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span data-auth-label>Sign In</span></button>
   </div>
+  <button class="nav-install hidden" type="button" data-install-app>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    <span>Install App</span>
+  </button>
 </div>
 
 <!-- MAIN CONTENT AREA -->
@@ -158,6 +173,9 @@
   </div>
 </div>
 
+<!-- OFFLINE BANNER -->
+<div id="offline-banner" class="offline-banner hidden" role="status">You're offline. Showing saved content.</div>
+
 <!-- TOAST CONTAINER -->
 <div id="toast-container" class="toast-container" role="status" aria-live="polite"></div>
 
@@ -165,6 +183,7 @@
 <div id="modal-overlay" class="modal-overlay hidden" onclick="Modal.close()"></div>
 <div id="modal-container" class="modal-container hidden"></div>
 
+<script type="module" src="pwa.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

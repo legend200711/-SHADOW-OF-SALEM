@@ -44,9 +44,14 @@
   --r-full: 9999px;
 
   /* Layout */
-  --nav-width:       220px;
-  --player-height:   80px;
-  --mobile-header:   56px;
+  /* Insets keep content clear of notches and the home indicator */
+  --safe-top:        env(safe-area-inset-top, 0px);
+  --safe-right:      env(safe-area-inset-right, 0px);
+  --safe-bottom:     env(safe-area-inset-bottom, 0px);
+  --safe-left:       env(safe-area-inset-left, 0px);
+  --nav-width:       calc(220px + var(--safe-left));
+  --player-height:   calc(80px + var(--safe-bottom));
+  --mobile-header:   calc(56px + var(--safe-top));
 
   /* Z-indices */
   --z-player:  100;
@@ -107,6 +112,7 @@ body::before {
   flex-direction: column;
   z-index: var(--z-nav);
   overflow: hidden;
+  padding: var(--safe-top) 0 var(--safe-bottom) var(--safe-left);
 }
 
 .nav-brand {
@@ -189,6 +195,47 @@ body::before {
   box-shadow: inset 2px 0 0 var(--neon-green) !important;
 }
 
+/* ─── Install button ─────────────────────────────────────── */
+.nav-install {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-shrink: 0;
+  margin: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--omega-border-bright);
+  border-radius: var(--r-md);
+  font-size: 0.87rem;
+  font-weight: 600;
+  color: var(--electric);
+}
+.nav-install.hidden { display: none; }
+.nav-install:hover { background: var(--electric-dim); }
+.nav-install svg { width: 18px; height: 18px; }
+.install-steps { padding-left: 20px; }
+.install-steps li { margin-bottom: 8px; }
+
+/* ─── Offline banner ─────────────────────────────────────── */
+.offline-banner {
+  position: fixed;
+  top: calc(var(--safe-top) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 92vw;
+  padding: 6px 16px;
+  border: 1px solid rgba(240, 180, 41, 0.45);
+  border-radius: var(--r-full);
+  background: rgba(10, 10, 30, 0.95);
+  color: var(--neon-gold);
+  font-size: 0.8rem;
+  text-align: center;
+  white-space: nowrap;
+  z-index: var(--z-toast);
+  pointer-events: none;
+}
+.offline-banner.hidden { display: none; }
+
 /* ─── Main content ───────────────────────────────────────── */
 .omega-main {
   margin-left: var(--nav-width);
@@ -216,7 +263,7 @@ body::before {
   backdrop-filter: blur(20px);
   align-items: center;
   justify-content: space-between;
-  padding: 0 16px;
+  padding: var(--safe-top) calc(16px + var(--safe-right)) 0 calc(16px + var(--safe-left));
   z-index: var(--z-nav);
 }
 .mobile-menu-btn, .mobile-create-btn {
@@ -261,6 +308,7 @@ body::before {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  padding: var(--safe-top) 0 var(--safe-bottom) var(--safe-left);
 }
 .mobile-nav-drawer.open { transform: translateX(0); }
 
@@ -277,7 +325,7 @@ body::before {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 0 20px;
+  padding: 0 calc(20px + var(--safe-right)) var(--safe-bottom) 20px;
   z-index: var(--z-player);
   box-shadow: 0 -4px 40px rgba(0, 200, 255, 0.08);
 }
@@ -1396,6 +1444,7 @@ select.form-input { appearance: none; cursor: pointer; }
   .mobile-header{ display: flex; }
   .omega-main   { margin-left: 0; padding-top: var(--mobile-header); }
   .omega-player { left: 0; }
+  .offline-banner { top: calc(var(--mobile-header) + 8px); }
   .page-container { padding: 0 14px; }
   .grid-3, .grid-2 { grid-template-columns: 1fr; }
   .masonry-grid { columns: 1; }
