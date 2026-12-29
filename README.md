@@ -1,23 +1,44 @@
 # SHADOW OF SALEM
-## CREATE · DISCOVER · EXPERIENCE
+## WATCH · PLAY · STREAM
 
-A **production web application** for digital creators. Upload, publish, and discover music, art, video, and more — powered by Firebase Authentication, Cloud Firestore, and Cloudflare R2 media storage.
+A **retro game console for game streaming**. Watch live channels and replays on a CRT television, play the arcade, and publish replays, soundtracks and art. Powered by Firebase Authentication, Cloud Firestore and Cloudflare R2 media storage.
 
 ---
 
-## What Is Shadow of Salem?
+## The Omega Console
 
-Shadow of Salem is a **digital creation platform** — not a social network.
+| Part | What it does |
+|---|---|
+| **Live TV** | Home page. Channels and replays play on a CRT; on-air channels come first |
+| **Library** | Every cartridge, filtered by type, game or genre |
+| **Arcade** | *Witch Hunt 1692*, with a shared high-score board |
+| **Sound Test / Replays / Gallery** | Audio, video and art shelves |
+| **Memory Cards** | Playlists (stored as `collections`) |
+| **Insert Cartridge** | Go live with a link, or upload |
+| **Player Card** | Profile with level, XP and badges |
 
-People use it to:
-- Upload and publish **music, audio, beats, and mixes**
-- Share **digital art, illustrations, and photography**
-- Post **videos and short films**
-- Write **text-based posts and creator notes**
-- Organise creations into **Collections**
-- Discover creations in the **Shadow Stream** and Gallery
-- Play audio through the **Omega Player** (persistent, full-featured)
-- Build and manage a **Creator Profile**
+### Live streams
+
+Streamers broadcast on Twitch, YouTube or Kick and paste the link. `streams.js` checks it and stores only `{ platform, kind, id }` in the creation's `embed` field; the player address is always rebuilt from that. No streaming server is needed.
+
+- **ON AIR is set by the streamer** ("End broadcast" / "Go on air" on the stream's page) and lapses after 12 hours.
+- Streaming sites are contacted only after the visitor starts a channel or opens a stream's page.
+- YouTube `@name` links cannot be embedded. Use the link of the live video or a `/channel/UC…` link.
+- Twitch only plays on `https://` sites (or `localhost`).
+
+### Scores, XP and levels
+
+The best arcade score is saved on the player's own profile (`users/{uid}.arcade.witchHunt`), or on the device for guests. Scores are sent by the browser, so a determined player could fake one. XP, levels and badges are calculated from published cartridges, likes, plays and that score; nothing extra is stored. The existing Firestore rules cover all of this.
+
+### Controls
+
+| | Move | Select | Back |
+|---|---|---|---|
+| Keyboard | Arrow keys | Enter | Esc |
+| Gamepad | D-pad / left stick | A or Start | B |
+| Phone | On-screen D-pad | A | B |
+
+**Options** (top bar) switches scanlines, flicker, sounds and the on-screen pad on or off. Flicker starts off for visitors who ask their device for reduced motion.
 
 ---
 
@@ -27,6 +48,10 @@ People use it to:
 shadow-of-salem/
 ├── index.html      — App shell, startup screen, navigation, persistent player
 ├── style.css       — Full design system (dark, electric blue, cosmic)
+├── retro.css       — Console skin (CRT, cartridges, HUD, handheld pad)
+├── console.js      — Options, sounds, PRESS START, keyboard / gamepad / touch input
+├── streams.js      — Twitch, YouTube and Kick links → embeds
+├── arcade.js       — Witch Hunt 1692
 ├── app.js          — All pages, state, player, routing, auth, Firestore
 ├── firebase.js     — Firebase initialisation (single point, no duplicates)
 ├── storage.js      — Cloudflare R2 storage adapter (upload, delete, getMediaUrl)
@@ -165,13 +190,14 @@ Presigned PUT URLs bypass bucket-level CORS, so no additional CORS configuration
 
 | Route | Description |
 |---|---|
-| `#/stream` | Shadow Stream — discovery feed of all creations |
-| `#/explore` | Gallery — browse by category with search |
-| `#/music` | Music-only gallery |
-| `#/video` | Video-only gallery |
+| `#/stream` | Live TV and the cartridge shelf |
+| `#/explore` | Library — browse by type, game or genre |
+| `#/arcade` | Arcade |
+| `#/music` | Sound Test — music and audio |
+| `#/video` | Replays |
 | `#/art` | Art & image gallery |
-| `#/collections` | Organisational groups of creations |
-| `#/create` | Creator Space — upload and publish |
+| `#/collections` | Memory Cards |
+| `#/create` | Insert Cartridge — go live or upload |
 | `#/search` | Content-first search |
 | `#/profile/my` | Your own profile |
 | `#/profile/:id` | Any creator's profile |
@@ -246,6 +272,7 @@ Upload images, audio, video, and art. Text-only posts also supported.
 | Neon Green | `#39ff14` |
 | Cosmic Purple | `#a855f7` |
 | Brand Font | Orbitron |
+| Pixel Font | Press Start 2P |
 | UI Font | Inter |
 
 ---
