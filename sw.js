@@ -27,7 +27,11 @@ const SDK_BASE = 'https://www.gstatic.com/firebasejs/12.19.0/';
 const APP_SHELL = [
   './',
   'style.css',
+  'retro.css',
   'app.js',
+  'console.js',
+  'streams.js',
+  'arcade.js',
   'firebase.js',
   'storage.js',
   'pwa.js',

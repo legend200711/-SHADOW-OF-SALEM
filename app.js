@@ -8,6 +8,9 @@
 console.log('[Firebase] app.js module executing');
 import { auth, db } from './firebase.js';
 import { uploadMedia, deleteMedia, getMediaUrl, validateMediaFile } from './storage.js';
+import { sfx, pressStart } from './console.js';
+import { parseStreamLink, embedUrl, isOnAir, isReplay, isWatchable, PLATFORM_NAMES } from './streams.js';
+import { mountWitchHunt } from './arcade.js';
 
 import {
   createUserWithEmailAndPassword,
@@ -336,6 +339,13 @@ async function loadMyProfile(uid) {
   State.myProfile = { id: uid, ...profileData, createdAt: Date.now() };
 }
 
+/** Re-render without losing the selected cartridge for D-pad and keyboard users. */
+function keepFocus(render) {
+  const cid = document.activeElement?.dataset?.cid;
+  render();
+  if (cid) document.querySelector(`[data-cid="${CSS.escape(cid)}"]`)?.focus({ preventScroll: true });
+}
+
 // Real-time listener for creations (unsubscribe handle)
 let _unsubCreations = null;
 let _unsubCollections = null;
@@ -353,8 +363,12 @@ function subscribeCreations() {
     }));
     // Re-render current page if it displays creations
     const page = State.currentPage;
-    if (['stream','explore','music','video','art','profile'].includes(page)) {
-      renderPage(page);
+    updateHud();
+    if (page === 'stream' && document.getElementById('stream-grid')) {
+      // Refresh around the TV: a full re-render would restart what is playing.
+      keepFocus(() => { renderStream(streamFilterNow); TV.sync(); });
+    } else if (['stream','explore','music','video','art','profile'].includes(page)) {
+      keepFocus(() => renderPage(page, { profileId: State.currentProfileId ?? undefined }));
     }
   }, err => {
     console.error('[Firebase] Creations listener FAILED');
@@ -476,6 +490,7 @@ onAuthStateChanged(auth, async user => {
     // Treat as guest on error — do not leave _bootState stuck on 'booting'
     _bootState = 'guest';
   }
+  updateHud();
 
   // Signal authReady regardless of success/failure above
   const wasBooting = !_authResolved;
@@ -903,6 +918,11 @@ async function fsAddCreation(creationData) {
     coverColor:  creationData.coverColor || 'linear-gradient(135deg,#0a000f,#1a002a,#050010)',
     coverIcon:   creationData.type,
     duration:    creationData.duration || null,
+    game:        creationData.game || undefined,
+    // Stream link: { platform, kind, id } — see streams.js
+    embed:       creationData.embed || undefined,
+    isLive:      creationData.isLive,
+    liveAt:      creationData.isLive ? Date.now() : undefined,
     likes: 0, comments: 0, plays: 0,
     hasLocalMedia: creationData.hasLocalMedia || false,
     // R2 media fields (set after upload; null for text-only creations)
@@ -1003,15 +1023,15 @@ function hashToRoute(hash) {
     case 'collection': return { page: 'collection', params: seg1 ? { collectionId: seg1 } : {} };
     case 'search':     return { page: 'search',     params: seg1 ? { q: seg1 }             : {} };
     case 'stream': case 'explore': case 'music': case 'video':
-    case 'art': case 'collections': case 'create':
+    case 'art': case 'collections': case 'create': case 'arcade':
       return { page, params: {} };
     default:           return { page: 'stream',     params: {} };
   }
 }
 
-// Flag that prevents the hashchange listener from triggering a second navigate()
-// when navigate() itself updates the hash.
-let _navigating = false;
+// The hash that is already on screen. navigate() updates the hash itself, so the
+// hashchange listener compares against this to avoid rendering a page twice.
+let _renderedHash = null;
 
 function navigate(page, params = {}) {
   // The nav sidebar Profile button calls navigate('profile') with no params.
@@ -1029,12 +1049,8 @@ function navigate(page, params = {}) {
 
   // Update the browser URL hash (produces canonical shareable URLs).
   const newHash = pageToHash(page, params);
-  _navigating = true;
   window.location.hash = newHash;
-  // _navigating is reset by the hashchange listener (or synchronously if no
-  // hashchange fires because the hash didn't change).
-  // Use setTimeout(0) as a safety reset.
-  setTimeout(() => { _navigating = false; }, 0);
+  _renderedHash = window.location.hash;
 
   document.querySelectorAll('.nav-link[data-page]').forEach(el => {
     el.classList.toggle('active', el.dataset.page === page);
@@ -1049,6 +1065,7 @@ function navigate(page, params = {}) {
 
 function renderPage(page, params = {}) {
   const container = document.getElementById('page-container');
+  Arcade.leave();
   container.innerHTML = '';
 
   // Each case receives only the params for THIS render — no stale fallbacks.
@@ -1061,6 +1078,7 @@ function renderPage(page, params = {}) {
     case 'collections': Pages.collections(container); break;
     case 'collection':  Pages.collectionDetail(container, params.collectionId ?? null); break;
     case 'create':      Pages.create(container); break;
+    case 'arcade':      Pages.arcade(container); break;
     case 'search':      Pages.search(container, params.q || ''); break;
     case 'profile':     Pages.profile(container, params.profileId ?? 'my'); break;
     case 'viewer':      Pages.viewer(container, params.id ?? null); break;
@@ -1287,15 +1305,11 @@ const Modal = {
 // ─── Hash-based routing (Back / Forward / direct links) ──────
 //
 // hashchange fires when the browser URL changes via Back, Forward,
-// or an external link. navigate() sets _navigating=true before
-// updating location.hash so we skip the re-render that would
-// create an infinite loop.
+// or an external link. navigate() records the hash it rendered, so
+// changes it made itself are skipped here.
 window.addEventListener('hashchange', async () => {
-  if (_navigating) {
-    // navigate() triggered this change — skip the redundant re-render.
-    _navigating = false;
-    return;
-  }
+  if (window.location.hash === _renderedHash) return;
+  _renderedHash = window.location.hash;
   // Triggered by Back/Forward/external link — route from the new hash.
   // Auth must be resolved before we attempt to render profile pages.
   await authReady;
@@ -1370,10 +1384,11 @@ function esc(str) {
   return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 function typeColor(type) {
-  return { music: 'blue', art: 'purple', video: 'gold', audio: 'green', text: 'blue' }[type] || 'blue';
+  return { music: 'blue', art: 'purple', video: 'gold', audio: 'green', text: 'blue', live: 'pink' }[type] || 'blue';
 }
 function typeIcon(type) {
   const icons = {
+    live: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="7" width="20" height="14"/><polyline points="7 2 12 7 17 2"/></svg>`,
     music: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
     art:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M8.56 2.75c4.37 6.03 6.02 9.42 8.03 17.72m2.54-15.38c-3.72 4.35-8.94 5.66-16.88 5.85m19.5 1.9c-3.5-.93-6.63-.82-8.94 0-2.58.92-5.01 2.86-7.44 6.32"/></svg>`,
     video: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>`,
@@ -1391,6 +1406,17 @@ function avatarUrl(name) {
 
 // ─── Creation Card HTML ───────────────────────────────────────
 
+const TYPE_LABELS = { music: 'MUSIC', audio: 'AUDIO', video: 'REPLAY', art: 'ART', text: 'NOTE' };
+
+/** Slide the cartridge into the slot, then open it. */
+window.insertCartridge = function(id, el) {
+  if (el.classList.contains('inserting')) return;
+  sfx('select');
+  el.classList.add('inserting');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setTimeout(() => navigate('viewer', { id }), still ? 0 : 260);
+};
+
 function buildCreationCard(c, opts = {}) {
   const liked     = State.isLiked(c.id);
   const isAudio   = c.type === 'music' || c.type === 'audio';
@@ -1398,13 +1424,17 @@ function buildCreationCard(c, opts = {}) {
   const mediaBg   = c.coverColor
     ? `style="background:${c.coverColor}"`
     : `style="background:var(--omega-surface)"`;
+  const onAir     = isOnAir(c);
+  const typeLabel = c.type === 'live' ? (onAir ? '● ON AIR' : isReplay(c) ? 'REPLAY' : 'OFF AIR')
+    : (TYPE_LABELS[c.type] || String(c.type).toUpperCase());
   const cardClass = opts.square ? 'card-media card-media--square' : 'card-media';
 
   // Use R2 permanent URL for art cover thumbnails
   const r2CoverUrl = (c.type === 'art' || c.type === 'image') && c.mediaUrl ? c.mediaUrl : null;
 
   return `
-    <div class="creation-card" onclick="navigate('viewer',{id:'${esc(c.id)}',type:'${esc(c.type)}'})">
+    <div class="creation-card cartridge cartridge--${typeColor(c.type)}" data-cid="${esc(c.id)}" role="link" tabindex="0"
+         aria-label="${esc(c.title)}" onclick="insertCartridge('${esc(c.id)}',this)">
       <div class="${cardClass}" ${mediaBg}>
         ${r2CoverUrl
           ? `<img src="${esc(r2CoverUrl)}" alt="${esc(c.title)}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block" loading="lazy">`
@@ -1424,7 +1454,7 @@ function buildCreationCard(c, opts = {}) {
               ${typeIcon(c.type)}
             </div>`}
         </div>
-        <span class="badge badge-${typeColor(c.type)} card-badge-tl">${esc(c.type.toUpperCase())}</span>
+        <span class="badge badge-${typeColor(c.type)} card-badge-tl ${onAir ? 'on-air' : ''}">${esc(typeLabel)}</span>
         ${c.duration ? `<span class="card-duration">${fmtDuration(c.duration)}</span>` : ''}
         ${isPlaying ? `<div style="position:absolute;bottom:10px;left:10px"><div class="eq-bars">${[6,10,8,14,8].map(h=>`<div class="eq-bar" style="height:${h}px"></div>`).join('')}</div></div>` : ''}
       </div>
@@ -1438,9 +1468,8 @@ function buildCreationCard(c, opts = {}) {
           </span>
           <span style="margin-left:auto;font-size:0.7rem;color:var(--text-muted)">${timeAgo(c.createdAt)}</span>
         </div>
-        <div class="card-title" onclick="navigate('viewer',{id:'${esc(c.id)}'})">
-          ${esc(c.title)}
-        </div>
+        <div class="card-title">${esc(c.title)}</div>
+        ${c.game ? `<div class="card-game">${esc(c.game)}</div>` : ''}
         ${c.description ? `<div class="card-desc">${esc(c.description)}</div>` : ''}
         ${c.tags?.length ? `<div class="card-tags">${c.tags.slice(0,4).map(t=>`<span class="card-tag">#${esc(t)}</span>`).join('')}</div>` : ''}
         <div class="card-actions">
@@ -1517,44 +1546,85 @@ window.playCreation = function(id) {
 
 const Pages = {
 
-  // ── STREAM ───────────────────────────────────────────────────
+  // ── LIVE TV (home) ───────────────────────────────────────────
   stream(container) {
     container.innerHTML = `
-      <div class="hero-banner">
-        <div class="page-title glow-gradient">SHADOW STREAM</div>
-        <div class="page-subtitle">Digital creations from across the universe</div>
+      <section class="tv-deck" aria-label="Live TV">
+        <div class="crt">
+          <div class="crt-screen" id="tv-screen"></div>
+          <div class="crt-panel">
+            <span class="crt-brand">Ω OMEGAVISION</span>
+            <span class="crt-now" id="tv-now"></span>
+            <button class="crt-knob" onclick="TV.step(-1)" aria-label="Previous channel">CH -</button>
+            <button class="crt-knob" onclick="TV.step(1)" aria-label="Next channel">CH +</button>
+          </div>
+        </div>
+        <div class="channel-guide">
+          <h2 class="pixel-title">CHANNELS</h2>
+          <div id="tv-channels" class="channel-list"></div>
+          <button class="btn btn-create" onclick="navigate('create')">● GO LIVE</button>
+        </div>
+      </section>
+      <div class="section-header shelf-header">
+        <h2 class="pixel-title">CARTRIDGE SHELF</h2>
       </div>
       <div class="filter-tabs" id="stream-filters">
-        <button class="filter-tab active" onclick="streamFilter('all',this)">All</button>
-        <button class="filter-tab" onclick="streamFilter('music',this)">Music</button>
-        <button class="filter-tab" onclick="streamFilter('art',this)">Art</button>
-        <button class="filter-tab" onclick="streamFilter('video',this)">Video</button>
-        <button class="filter-tab" onclick="streamFilter('audio',this)">Audio</button>
+        ${[['all','All'],['live','Live'],['video','Replays'],['music','Music'],['audio','Audio'],['art','Art']].map(([f, l]) =>
+          `<button class="filter-tab ${f === 'all' ? 'active' : ''}" onclick="streamFilter('${f}',this)">${l}</button>`).join('')}
       </div>
       <div id="stream-grid" class="grid-3"></div>`;
     renderStream('all');
+    TV.mount();
+  },
+
+  // ── ARCADE ───────────────────────────────────────────────────
+  arcade(container) {
+    container.innerHTML = `
+      <div class="hero-banner">
+        <div class="page-title glow-purple">ARCADE</div>
+        <div class="page-subtitle">Witch Hunt 1692</div>
+      </div>
+      <div class="arcade-layout">
+        <div class="cabinet">
+          <div class="cabinet-marquee">WITCH HUNT 1692</div>
+          <div class="cabinet-screen"><canvas id="arcade-canvas" aria-label="Witch Hunt 1692 game screen"></canvas></div>
+          <div class="cabinet-deck">
+            <button class="btn btn-create" id="arcade-start">START</button>
+            <p>Move: arrows, WASD or D-pad<br>A / Space: slip into the shadows<br>B / Esc: pause</p>
+          </div>
+        </div>
+        <div class="scoreboard">
+          <h2 class="pixel-title">HIGH SCORES</h2>
+          <div id="arcade-scores"><p class="text-muted">Loading…</p></div>
+          <p class="arcade-note" id="arcade-note"></p>
+        </div>
+      </div>`;
+    Arcade.enter();
   },
 
   // ── EXPLORE ──────────────────────────────────────────────────
   explore(container) {
     container.innerHTML = `
       <div class="hero-banner">
-        <div class="page-title"><span class="glow-blue">SHADOW</span> <span class="glow-purple">GALLERY</span></div>
-        <div class="page-subtitle">Browse all digital creations</div>
+        <div class="page-title"><span class="glow-blue">CARTRIDGE</span> <span class="glow-purple">LIBRARY</span></div>
+        <div class="page-subtitle">Browse by game, genre or type</div>
       </div>
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:var(--space-lg)">
         <div class="search-bar" style="flex:1;min-width:200px">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input id="explore-search" type="search" placeholder="Search creations..." oninput="exploreSearch(this.value)" aria-label="Search creations">
+          <input id="explore-search" type="search" placeholder="Search the library…" oninput="refreshExplore()" aria-label="Search the library">
         </div>
+        <select class="form-input genre-select" id="explore-genre" onchange="refreshExplore()" aria-label="Game or genre">
+          <option value="">All games & genres</option>
+          ${[['Games', 'game'], ['Genres', 'category']].map(([label, key]) => {
+            const names = [...new Set(State.creations.map(c => c[key]).filter(Boolean))].sort();
+            return names.length ? `<optgroup label="${label}">${names.map(n => `<option value="${key}:${esc(n)}">${esc(n)}</option>`).join('')}</optgroup>` : '';
+          }).join('')}
+        </select>
       </div>
       <div class="filter-tabs" id="explore-filters">
-        <button class="filter-tab active" onclick="exploreFilter('all',this)">All</button>
-        <button class="filter-tab" onclick="exploreFilter('art',this)">Art</button>
-        <button class="filter-tab" onclick="exploreFilter('music',this)">Music</button>
-        <button class="filter-tab" onclick="exploreFilter('video',this)">Video</button>
-        <button class="filter-tab" onclick="exploreFilter('audio',this)">Audio</button>
-        <button class="filter-tab" onclick="exploreFilter('new',this)">New</button>
+        ${[['all','All'],['live','Live'],['video','Replays'],['music','Music'],['audio','Audio'],['art','Art'],['new','New']].map(([f, l]) =>
+          `<button class="filter-tab ${f === 'all' ? 'active' : ''}" data-filter="${f}" onclick="exploreFilter(this)">${l}</button>`).join('')}
       </div>
       <div id="explore-grid" class="grid-3"></div>`;
     renderExplore('all', '');
@@ -1562,11 +1632,11 @@ const Pages = {
 
   // ── GALLERY ──────────────────────────────────────────────────
   gallery(container, type) {
-    const titles    = { music: 'MUSIC', video: 'VIDEO', art: 'ART' };
+    const titles    = { music: 'SOUND TEST', video: 'REPLAYS', art: 'GALLERY' };
     const subtitles = {
-      music: 'Tracks, beats, instrumentals, mixes and audio',
-      video: 'Short films, reels and visual works',
-      art:   'Digital paintings, photography and illustrations',
+      music: 'Soundtracks, beats, mixes and audio',
+      video: 'Gameplay clips, full runs and videos',
+      art:   'Pixel art, fan art and illustrations',
     };
     const colors = { music: 'glow-blue', video: 'glow-gold', art: 'glow-purple' };
     container.innerHTML = `
@@ -1575,15 +1645,15 @@ const Pages = {
         <div class="page-subtitle">${subtitles[type] || ''}</div>
       </div>
       <div id="type-gallery-grid" class="grid-3"></div>`;
-    const items = State.creations.filter(c => c.type === type);
+    const items = State.creations.filter(c => matchesType(c, type) || (type === 'music' && c.type === 'audio'));
     const grid  = document.getElementById('type-gallery-grid');
     grid.innerHTML = items.length
       ? items.map(c => buildCreationCard(c)).join('')
       : `<div class="empty-state" style="grid-column:1/-1">
            <div class="empty-state-icon">${typeIcon(type)}</div>
-           <h3>No ${type} creations yet</h3>
-           <p>Be the first to upload ${type} to Shadow of Salem.</p>
-           <button class="btn btn-create mt-md" onclick="navigate('create')">+ New Creation</button>
+           <h3>Nothing here yet</h3>
+           <p>Be the first to add to this shelf.</p>
+           <button class="btn btn-create mt-md" onclick="navigate('create')">Insert Cartridge</button>
          </div>`;
   },
 
@@ -1592,19 +1662,19 @@ const Pages = {
     const cols = State.collections;
     container.innerHTML = `
       <div class="hero-banner">
-        <div class="page-title glow-purple">COLLECTIONS</div>
-        <div class="page-subtitle">Curated groups of digital creations</div>
+        <div class="page-title glow-purple">MEMORY CARDS</div>
+        <div class="page-subtitle">Saved playlists of cartridges</div>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:var(--space-lg)">
-        <div class="section-title">All Collections</div>
-        <button class="btn btn-create btn-sm" onclick="openCreateCollectionModal()">+ New Collection</button>
+        <div class="section-title">All Memory Cards</div>
+        <button class="btn btn-create btn-sm" onclick="openCreateCollectionModal()">+ New Memory Card</button>
       </div>
       <div class="grid-3" id="collections-grid">
         ${cols.map(col => buildCollectionCard(col)).join('')}
         ${!cols.length ? `<div class="empty-state" style="grid-column:1/-1">
           <div class="empty-state-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></div>
-          <h3>No collections yet</h3>
-          <p>Create your first collection to organise your creations.</p>
+          <h3>No memory cards yet</h3>
+          <p>Create one to group your favourite cartridges.</p>
         </div>` : ''}
       </div>`;
   },
@@ -1613,20 +1683,20 @@ const Pages = {
   collectionDetail(container, colId) {
     const col = State.collections.find(c => c.id === colId);
     if (!col) {
-      container.innerHTML = `<div class="empty-state"><h3>Collection not found</h3><button class="btn btn-ghost mt-md" onclick="navigate('collections')">← Collections</button></div>`;
+      container.innerHTML = `<div class="empty-state"><h3>Memory card not found</h3><button class="btn btn-ghost mt-md" onclick="navigate('collections')">&lt; Memory Cards</button></div>`;
       return;
     }
     const items = (col.creations || []).map(id => State.getCreation(id)).filter(Boolean);
     container.innerHTML = `
       <div style="padding-top:var(--space-lg)">
-        <button class="btn btn-ghost btn-sm mb-md" onclick="navigate('collections')">← Collections</button>
+        <button class="btn btn-ghost btn-sm mb-md" onclick="navigate('collections')">&lt; Memory Cards</button>
         <div class="page-title glow-purple mb-md">${esc(col.name)}</div>
         ${col.description ? `<p style="color:var(--text-secondary);margin-bottom:var(--space-lg);font-size:0.9rem">${esc(col.description)}</p>` : ''}
         <div class="section-header">
-          <span class="section-title">${items.length} Creation${items.length !== 1 ? 's' : ''}</span>
+          <span class="section-title">${items.length} Cartridge${items.length !== 1 ? 's' : ''}</span>
         </div>
         <div class="grid-3">
-          ${items.length ? items.map(c => buildCreationCard(c)).join('') : `<div class="empty-state" style="grid-column:1/-1"><h3>No creations in this collection</h3></div>`}
+          ${items.length ? items.map(c => buildCreationCard(c)).join('') : `<div class="empty-state" style="grid-column:1/-1"><h3>This memory card is empty</h3></div>`}
         </div>
       </div>`;
   },
@@ -1636,13 +1706,13 @@ const Pages = {
     if (!State.currentUser) {
       container.innerHTML = `
         <div class="hero-banner">
-          <div class="page-title glow-green">CREATOR SPACE</div>
-          <div class="page-subtitle">Sign in to publish your digital creations</div>
+          <div class="page-title glow-green">INSERT CARTRIDGE</div>
+          <div class="page-subtitle">Sign in to go live or upload</div>
         </div>
         <div class="empty-state">
           <div class="empty-state-icon">${typeIcon('music')}</div>
           <h3>Sign in to create</h3>
-          <p>You need an account to publish creations to Shadow of Salem.</p>
+          <p>You need an account to go live or upload on Shadow of Salem.</p>
           <button class="btn btn-create mt-md" onclick="openAuthModal('signup')">Create Account</button>
           <button class="btn btn-ghost mt-md" style="margin-left:8px" onclick="openAuthModal('login')">Sign In</button>
         </div>`;
@@ -1653,19 +1723,20 @@ const Pages = {
 
     container.innerHTML = `
       <div class="hero-banner">
-        <div class="page-title glow-green">CREATOR SPACE</div>
-        <div class="page-subtitle">Upload and publish your digital creations</div>
+        <div class="page-title glow-green">INSERT CARTRIDGE</div>
+        <div class="page-subtitle">Go live, or upload a replay, soundtrack or art</div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-lg);margin-bottom:var(--space-xl)" id="create-type-grid">
         ${[
+          { type:'live',   label:'Go Live / Add Link',  sub:'Twitch, YouTube or Kick' },
           { type:'music',  label:'Upload Music',        sub:'MP3, WAV, FLAC, AAC' },
           { type:'audio',  label:'Upload Audio',        sub:'Podcasts, beats, sound effects' },
-          { type:'video',  label:'Upload Video',        sub:'MP4, MOV, WebM' },
+          { type:'video',  label:'Upload Replay',       sub:'Gameplay video: MP4, WebM' },
           { type:'art',    label:'Upload Art / Image',  sub:'PNG, JPG, WebP, GIF' },
           { type:'text',   label:'Write Something',     sub:'Post a thought, story, or update', icon:'text' },
         ].map(t => `
           <button class="creation-card" style="text-align:left;padding:24px;cursor:pointer"
-                  onclick="showUploadForm('${t.type}')">
+                  onclick="${t.type === 'live' ? 'showLiveForm()' : `showUploadForm('${t.type}')`}">
             <div style="width:48px;height:48px;color:var(--electric);margin-bottom:12px">${t.icon === 'text' ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>` : typeIcon(t.type)}</div>
             <div style="font-size:1rem;font-weight:700;margin-bottom:4px">${t.label}</div>
             <div style="font-size:0.8rem;color:var(--text-muted)">${t.sub}</div>
@@ -1675,13 +1746,13 @@ const Pages = {
       <div id="upload-form-wrap" class="hidden"></div>
       <div class="omega-divider"></div>
       <div class="section-header mb-md">
-        <span class="section-title">My Creations</span>
+        <span class="section-title">My Cartridges</span>
         <span style="font-size:0.8rem;color:var(--text-muted)">${myCreations.length} published</span>
       </div>
       <div class="grid-3" id="my-creations-grid">
         ${myCreations.length
           ? myCreations.map(c => buildCreationCard(c)).join('')
-          : `<div class="empty-state" style="grid-column:1/-1"><h3>No creations yet</h3><p>Upload your first creation above.</p></div>`}
+          : `<div class="empty-state" style="grid-column:1/-1"><h3>No cartridges yet</h3><p>Add your first one above.</p></div>`}
       </div>`;
   },
 
@@ -1689,10 +1760,10 @@ const Pages = {
   search(container, initialQuery) {
     container.innerHTML = `
       <div style="padding-top:var(--space-xl)">
-        <div class="page-title glow-blue mb-md">SHADOW SEARCH</div>
+        <div class="page-title glow-blue mb-md">SEARCH</div>
         <div class="search-bar" style="margin-bottom:var(--space-lg)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input id="main-search-input" type="search" placeholder="Search creations, music, art, video, creators…"
+          <input id="main-search-input" type="search" placeholder="Search games, streams, music, art, players…"
                  oninput="runSearch(this.value)" autofocus aria-label="Search Shadow of Salem"
                  value="${esc(initialQuery)}">
         </div>
@@ -1772,7 +1843,7 @@ const Pages = {
     } else {
       // ── ANOTHER USER'S PROFILE ───────────────────────────────────
       if (!resolvedUid) {
-        container.innerHTML = `<div class="empty-state"><h3>Creator not found</h3><button class="btn btn-ghost mt-md" onclick="navigate('stream')">← Stream</button></div>`;
+        container.innerHTML = `<div class="empty-state"><h3>Creator not found</h3><button class="btn btn-ghost mt-md" onclick="navigate('stream')">&lt; Live TV</button></div>`;
         return;
       }
 
@@ -1814,7 +1885,7 @@ const Pages = {
         if (code === 'permission-denied')  msg = 'You do not have permission to view this profile.';
         else if (code === 'unavailable' || code === 'network-request-failed')
           msg = 'Network error — check your connection and try again.';
-        container.innerHTML = `<div class="empty-state"><h3>${esc(msg)}</h3><button class="btn btn-ghost mt-md" onclick="navigate('stream')">← Stream</button></div>`;
+        container.innerHTML = `<div class="empty-state"><h3>${esc(msg)}</h3><button class="btn btn-ghost mt-md" onclick="navigate('stream')">&lt; Live TV</button></div>`;
       });
     }
   },
@@ -1823,24 +1894,23 @@ const Pages = {
   viewer(container, id) {
     const c = State.getCreation(id);
     if (!c) {
-      container.innerHTML = `<div class="empty-state"><h3>Creation not found</h3><button class="btn btn-ghost mt-md" onclick="navigate('stream')">← Stream</button></div>`;
+      container.innerHTML = `<div class="empty-state"><h3>Cartridge not found</h3><button class="btn btn-ghost mt-md" onclick="navigate('stream')">&lt; Live TV</button></div>`;
       return;
     }
     const liked    = State.isLiked(c.id);
     const isAudio  = c.type === 'music' || c.type === 'audio';
-    const isVideo  = c.type === 'video';
+    const isVideo  = c.type === 'video' || c.type === 'live';
     const isText   = c.type === 'text';
     const isOwner  = !!(State.currentUser && c.creatorId === State.currentUser.uid);
     const media    = LocalMedia.get(c.id);
     // Prefer R2 permanent URLs — available cross-device, survives refresh.
     // Fall back to in-memory blob URLs for the uploader's current session.
     const viewerAudioSrc = c.mediaUrl || media.audioURL || null;
-    const viewerVideoSrc = c.mediaUrl || media.videoURL || null;
     const viewerImgSrc   = c.mediaUrl || media.coverURL || null;
 
     container.innerHTML = `
       <div class="viewer-page">
-        <button class="btn btn-ghost btn-sm mb-md" onclick="navigate('stream')">← Back</button>
+        <button class="btn btn-ghost btn-sm mb-md" onclick="navigate('stream')">&lt; Back</button>
 
         <div class="viewer-media">
           ${isAudio ? `
@@ -1879,13 +1949,8 @@ const Pages = {
               </div>
             </div>
           ` : isVideo ? `
-            <div>
-              ${viewerVideoSrc
-                ? `<video controls src="${esc(viewerVideoSrc)}" style="width:100%;max-height:70vh;background:#000;display:block"></video>`
-                : `<div style="min-height:260px;display:flex;align-items:center;justify-content:center;flex-direction:column;background:var(--omega-surface);gap:12px;padding:40px;text-align:center">
-                     ${typeIcon('video')}
-                     <p style="color:var(--text-muted);font-size:0.85rem">Video not yet available — the creator may still be uploading.</p>
-                   </div>`}
+            <div class="crt crt--viewer">
+              <div class="crt-screen" id="viewer-screen"></div>
             </div>
           ` : isText ? `
             <div style="display:none"></div>
@@ -1905,7 +1970,7 @@ const Pages = {
             <span class="card-creator-name" onclick="navigate('profile',{profileId:'${esc(c.creatorId)}'})">
               ${esc(c.creator)}
             </span>
-            <span class="badge badge-${typeColor(c.type)}" style="margin-left:8px">${esc(c.category || c.type)}</span>
+            <span class="badge badge-${typeColor(c.type)} ${isOnAir(c) ? 'on-air' : ''}" style="margin-left:8px">${isOnAir(c) ? '● ON AIR' : esc(c.category || c.type)}</span>
             <span style="margin-left:auto;font-size:0.75rem;color:var(--text-muted)">${timeAgo(c.createdAt)}</span>
           </div>
 
@@ -1915,6 +1980,7 @@ const Pages = {
           </div>` : ''}
 
           ${isText ? '' : `<div class="viewer-title">${esc(c.title)}</div>`}
+          ${c.game ? `<div class="card-game mb-md">${esc(c.game)}</div>` : ''}
           ${c.tags?.length ? `<div class="card-tags mb-md">${c.tags.map(t=>`<span class="card-tag">#${esc(t)}</span>`).join('')}</div>` : ''}
 
           <div class="viewer-actions mb-lg">
@@ -1928,8 +1994,12 @@ const Pages = {
               Share
             </button>
             <button class="btn btn-ghost" onclick="navigate('profile',{profileId:'${esc(c.creatorId)}'})">
-              View Creator
+              Player Card
             </button>
+            ${isOwner && c.type === 'live' ? `
+            <button class="btn ${isOnAir(c) ? 'btn-danger' : 'btn-create'}" onclick="setOnAir('${esc(c.id)}',${!isOnAir(c)})">
+              ${isOnAir(c) ? 'End broadcast' : '● Go on air'}
+            </button>` : ''}
             ${isOwner ? `
             <button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="openEditCreationModal('${esc(c.id)}')">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -1964,6 +2034,8 @@ const Pages = {
         </div>
       </div>`;
 
+    if (isVideo) powerScreen(document.getElementById('viewer-screen'), c);
+
     // Load comments async
     fsGetComments(c.id).then(comments => {
       const list = document.getElementById('comments-list');
@@ -1988,7 +2060,7 @@ function renderProfileHTML(container, profile, creations, isOwn) {
       // Log it so we can investigate if it does.
       console.error('[Profile] renderProfileHTML called with null profile for OWN user — this is a bug');
     }
-    container.innerHTML = `<div class="empty-state"><h3>Creator not found</h3><button class="btn btn-ghost mt-md" onclick="navigate('stream')">← Stream</button></div>`;
+    container.innerHTML = `<div class="empty-state"><h3>Creator not found</h3><button class="btn btn-ghost mt-md" onclick="navigate('stream')">&lt; Live TV</button></div>`;
     return;
   }
   // Profile & cover images: use R2 URLs if available, else generated avatar
@@ -1996,6 +2068,8 @@ function renderProfileHTML(container, profile, creations, isOwn) {
   const coverStyle    = profile.coverUrl
     ? `background-image:url('${esc(profile.coverUrl)}');background-size:cover;background-position:center`
     : '';
+
+  const stats = playerStats(creations, profile);
 
   container.innerHTML = `
     <div class="profile-header">
@@ -2017,7 +2091,7 @@ function renderProfileHTML(container, profile, creations, isOwn) {
       <div class="profile-stats">
         <div class="profile-stat">
           <div class="profile-stat-value">${creations.length}</div>
-          <div class="profile-stat-label">Creations</div>
+          <div class="profile-stat-label">Cartridges</div>
         </div>
         <div class="profile-stat">
           <div class="profile-stat-value">${fmtCount(creations.reduce((a,c) => a+(c.likes||0), 0))}</div>
@@ -2027,39 +2101,279 @@ function renderProfileHTML(container, profile, creations, isOwn) {
           <div class="profile-stat-value">${fmtCount(creations.reduce((a,c) => a+(c.plays||0), 0))}</div>
           <div class="profile-stat-label">Plays</div>
         </div>
+        <div class="profile-stat">
+          <div class="profile-stat-value">${pad6(stats.arcade)}</div>
+          <div class="profile-stat-label">Arcade best</div>
+        </div>
+      </div>
+      <div class="player-card">
+        <div class="player-card-level"><small>LEVEL</small>${stats.level}</div>
+        <div class="player-card-xp">
+          <div class="xp-bar" role="img" aria-label="${stats.xp} XP, next level at ${stats.nextAt} XP"><span style="width:${stats.percent}%"></span></div>
+          <small>${stats.xp} / ${stats.nextAt} XP</small>
+        </div>
+        <div class="badge-row">
+          ${stats.badges.map(b => `<span class="trophy ${b.won ? 'won' : ''}" title="${esc(b.how)}">${b.won ? '★' : '☆'} ${esc(b.name)}<small>${esc(b.how)}</small></span>`).join('')}
+        </div>
       </div>
     </div>
     <div class="page-container" style="padding-top:0">
       <div class="omega-divider"></div>
       <div class="section-header mb-md">
-        <span class="section-title">${isOwn ? 'My Creations' : 'Creations'}</span>
+        <span class="section-title">${isOwn ? 'My Cartridges' : 'Cartridges'}</span>
       </div>
       <div class="grid-3">
         ${creations.length
           ? creations.map(c => buildCreationCard(c)).join('')
           : `<div class="empty-state" style="grid-column:1/-1">
                <div class="empty-state-icon">${typeIcon('music')}</div>
-               <h3>No creations yet</h3>
-               ${isOwn ? `<button class="btn btn-create mt-md" onclick="navigate('create')">+ New Creation</button>` : ''}
+               <h3>No cartridges yet</h3>
+               ${isOwn ? `<button class="btn btn-create mt-md" onclick="navigate('create')">Insert Cartridge</button>` : ''}
              </div>`}
       </div>
     </div>`;
 }
 
+// ─── Player level, XP and badges ──────────────────────────────
+
+const pad6 = n => String(Math.max(0, Math.floor(Number(n) || 0))).padStart(6, '0');
+
+/** Everything is worked out from what the player has really published and scored. */
+function playerStats(creations, profile) {
+  const sum    = key => creations.reduce((a, c) => a + (Number(c[key]) || 0), 0);
+  const likes  = sum('likes');
+  const arcade = Number(profile?.arcade?.witchHunt) || 0;
+  const xp     = creations.length * 100 + likes * 10 + sum('plays') + Math.floor(arcade / 10);
+  const level  = Math.floor(Math.sqrt(xp / 100)) + 1;
+  const from   = (level - 1) ** 2 * 100, nextAt = level ** 2 * 100;
+  const count  = types => creations.filter(c => types.includes(c.type)).length;
+  return {
+    xp, level, nextAt, arcade,
+    percent: Math.round((xp - from) / (nextAt - from) * 100),
+    badges: [
+      { name: 'First Cartridge', how: 'Publish something',      won: creations.length >= 1 },
+      { name: 'Broadcaster',     how: 'Go live',                won: count(['live']) >= 1 },
+      { name: 'Sound Mage',      how: 'Publish 3 tracks',       won: count(['music', 'audio']) >= 3 },
+      { name: 'Crowd Favourite', how: 'Earn 100 likes',         won: likes >= 100 },
+      { name: 'Rune Keeper',     how: 'Score 5000 in the arcade', won: arcade >= 5000 },
+    ],
+  };
+}
+
+function updateHud() {
+  const uid = State.currentUser?.uid;
+  const xp  = uid ? playerStats(State.creations.filter(c => c.creatorId === uid), State.myProfile).xp : 0;
+  document.getElementById('hud-score').textContent = pad6(xp);
+  document.getElementById('hud-hi').textContent    = pad6(Arcade.best());
+}
+
+// ─── CRT television ───────────────────────────────────────────
+
+/** Put a video or stream on a CRT screen. */
+function powerScreen(screen, c) {
+  if (!screen) return;
+  const local = LocalMedia.get(c.id).videoURL;
+  const src   = embedUrl(c.embed);
+  if (src) {
+    screen.innerHTML = `<iframe src="${esc(src)}" title="${esc(c.title)}" allowfullscreen
+      allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+  } else if (c.mediaUrl || local) {
+    screen.innerHTML = `<video controls playsinline src="${esc(c.mediaUrl || local)}"></video>`;
+  } else {
+    screen.innerHTML = `<div class="crt-idle"><strong>NO SIGNAL</strong><p>This video is not available yet.</p></div>`;
+    return;
+  }
+  if (OmegaPlayer.isPlaying()) OmegaPlayer.togglePlay();
+  burst(screen);
+}
+
+function burst(screen) {
+  sfx('static');
+  const el = document.createElement('div');
+  el.className = 'crt-static';
+  screen.appendChild(el);
+  setTimeout(() => el.remove(), 350);
+}
+
+const TV = {
+  id: null,       // creation on the selected channel
+  on: false,      // playing, or showing the title card
+  channels: [],
+
+  _load() {
+    this.channels = State.creations.filter(isWatchable)
+      .sort((a, b) => isOnAir(b) - isOnAir(a) || b.createdAt - a.createdAt).slice(0, 20);
+  },
+
+  mount() {
+    this.on = false;
+    this._load();
+    if (!this.channels.some(c => c.id === this.id) || !isOnAir(this.current())) this.id = this.channels[0]?.id ?? null;
+    this.idle();
+    this.guide();
+  },
+
+  current() { return this.channels.find(c => c.id === this.id); },
+
+  /** New data arrived: refresh the list, but leave a playing picture alone. */
+  sync() {
+    this._load();
+    if (!this.on && !this.current()) this.id = this.channels[0]?.id ?? null;
+    if (!this.on) this.idle();
+    this.guide();
+  },
+
+  guide() {
+    const list = document.getElementById('tv-channels');
+    if (!list) return;
+    list.innerHTML = this.channels.length ? this.channels.map((c, i) => `
+      <button class="channel ${c.id === this.id ? 'active' : ''}" data-cid="tv-${esc(c.id)}" onclick="TV.tune('${esc(c.id)}')">
+        <span class="channel-no">CH ${String(i + 3).padStart(2, '0')}</span>
+        <span class="channel-title">${esc(c.title)}<small>${esc(c.game || c.creator)}</small></span>
+        <span class="channel-state ${isOnAir(c) ? 'on-air' : ''}">${isOnAir(c) ? 'LIVE' : isReplay(c) ? 'REPLAY' : 'OFF AIR'}</span>
+      </button>`).join('') : `<p class="channel-empty">No broadcasts yet. Add a Twitch, YouTube or Kick link and it shows up here.</p>`;
+    const c = this.current();
+    document.getElementById('tv-now').textContent = c ? c.title : '';
+  },
+
+  /** Title card. Streaming sites are only contacted once the visitor presses start. */
+  idle() {
+    const screen = document.getElementById('tv-screen');
+    if (!screen) return;
+    const c = this.current();
+    screen.innerHTML = c ? `
+      <button class="crt-idle" onclick="TV.tune('${esc(c.id)}')">
+        <span class="crt-omega">Ω</span>
+        <span class="crt-state ${isOnAir(c) ? 'on-air' : ''}">${isOnAir(c) ? '● LIVE' : isReplay(c) ? 'REPLAY' : 'OFF AIR'}</span>
+        <strong>${esc(c.title)}</strong>
+        <span>${esc(c.creator)}${c.embed ? ' · ' + esc(PLATFORM_NAMES[c.embed.platform] || '') : ''}</span>
+        <span class="press-start">PRESS START</span>
+      </button>` : `
+      <div class="crt-idle">
+        <span class="crt-omega">Ω</span>
+        <strong>NO SIGNAL</strong>
+        <span>Nobody is broadcasting yet</span>
+        <button class="btn btn-outline" onclick="navigate('arcade')">Play the arcade</button>
+      </div>`;
+  },
+
+  tune(id) {
+    const c = this.channels.find(x => x.id === id);
+    if (!c) return;
+    const again = this.on && this.id === id;
+    this.id = id;
+    this.on = true;
+    if (!again) {
+      powerScreen(document.getElementById('tv-screen'), c);
+      if (State.currentUser) fsIncrementPlays(id);
+    }
+    keepFocus(() => this.guide());
+  },
+
+  step(d) {
+    if (!this.channels.length) return;
+    const i = this.channels.findIndex(c => c.id === this.id);
+    this.tune(this.channels[(i + d + this.channels.length) % this.channels.length].id);
+  },
+};
+window.TV = TV;
+
+// ─── Arcade ───────────────────────────────────────────────────
+// Best scores live on the player's own profile (users/{uid}.arcade).
+
+const LOCAL_BEST = 'sos-witchhunt-best';
+
+const Arcade = {
+  game: null,
+
+  best() {
+    if (State.currentUser) return Number(State.myProfile?.arcade?.witchHunt) || 0;
+    try { return Number(localStorage.getItem(LOCAL_BEST)) || 0; } catch (_) { return 0; }
+  },
+
+  enter() {
+    this.game = mountWitchHunt(document.getElementById('arcade-canvas'), {
+      best: this.best(),
+      onGameOver: score => this.save(score),
+    });
+    document.getElementById('arcade-start').addEventListener('click', () => {
+      document.querySelector('.cabinet-screen').scrollIntoView({ block: 'center' });
+      if (OmegaPlayer.isPlaying()) OmegaPlayer.togglePlay();
+      this.game?.start();
+    });
+    this.note(State.currentUser ? '' : 'Sign in to put your score on the board.');
+    this.scores();
+  },
+
+  leave() { this.game?.stop(); this.game = null; },
+
+  note(msg) {
+    const el = document.getElementById('arcade-note');
+    if (el) el.textContent = msg;
+  },
+
+  async save(score) {
+    if (score <= this.best()) return;
+    const uid = State.currentUser?.uid;
+    if (!uid) {
+      try { localStorage.setItem(LOCAL_BEST, score); } catch (_) {}
+      updateHud();
+      this.note('New best on this device! Sign in to put your score on the board.');
+      return;
+    }
+    if (!navigator.onLine) { this.note("You're offline, so this score was not saved."); return; }
+    try {
+      await setDoc(doc(db, 'users', uid), { arcade: { witchHunt: score } }, { merge: true });
+      State.myProfile = { ...State.myProfile, arcade: { ...State.myProfile?.arcade, witchHunt: score } };
+      updateHud();
+      this.note('New personal best saved!');
+      this.scores();
+    } catch (e) {
+      console.error(e);
+      this.note('Your score could not be saved.');
+    }
+  },
+
+  async scores() {
+    const show = html => { const el = document.getElementById('arcade-scores'); if (el) el.innerHTML = html; };
+    try {
+      const snap = await getDocs(query(collection(db, 'users'), orderBy('arcade.witchHunt', 'desc'), limit(10)));
+      const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      show(rows.length ? `<ol class="score-list">${rows.map((p, i) => `
+        <li class="${p.id === State.currentUser?.uid ? 'me' : ''}">
+          <span>${i + 1}</span>
+          <button onclick="navigate('profile',{profileId:'${esc(p.id)}'})">${esc(p.displayName || p.username || 'Player')}</button>
+          <span>${pad6(p.arcade?.witchHunt)}</span>
+        </li>`).join('')}</ol>` : '<p class="text-muted">No scores yet. Be the first!</p>');
+    } catch (e) {
+      console.error(e);
+      show('<p class="text-muted">Scores are not available right now.</p>');
+    }
+  },
+};
+
 // ─── Stream helpers ───────────────────────────────────────────
 
+function matchesType(c, filter) {
+  if (filter === 'all' || filter === 'new') return true;
+  if (filter === 'live')  return c.type === 'live' && !isReplay(c);
+  if (filter === 'video') return isReplay(c);
+  return c.type === filter;
+}
+
+let streamFilterNow = 'all';
+
 function renderStream(filter) {
+  streamFilterNow = filter;
   const grid = document.getElementById('stream-grid');
   if (!grid) return;
-  const items = (filter === 'all'
-    ? [...State.creations]
-    : State.creations.filter(c => c.type === filter)
-  ).sort((a,b) => b.createdAt - a.createdAt);
+  const items = State.creations.filter(c => matchesType(c, filter))
+    .sort((a,b) => isOnAir(b) - isOnAir(a) || b.createdAt - a.createdAt);
   grid.innerHTML = items.length
     ? items.map(c => buildCreationCard(c)).join('')
     : `<div class="empty-state" style="grid-column:1/-1">
-         <h3>No creations yet</h3>
-         <button class="btn btn-create mt-md" onclick="navigate('create')">+ New Creation</button>
+         <h3>This shelf is empty</h3>
+         <button class="btn btn-create mt-md" onclick="navigate('create')">Insert Cartridge</button>
        </div>`;
 }
 
@@ -2069,11 +2383,15 @@ window.streamFilter = function(filter, btn) {
   renderStream(filter);
 };
 
-function renderExplore(filter, query) {
+function renderExplore(filter, query, genre = '') {
   const grid = document.getElementById('explore-grid');
   if (!grid) return;
-  let items = filter === 'all' ? [...State.creations] : State.creations.filter(c => c.type === filter);
-  if (filter === 'new') items = [...State.creations].sort((a,b) => b.createdAt - a.createdAt);
+  let items = State.creations.filter(c => matchesType(c, filter));
+  if (filter === 'new') items.sort((a,b) => b.createdAt - a.createdAt);
+  if (genre) {
+    const [key, ...rest] = genre.split(':');
+    items = items.filter(c => c[key] === rest.join(':'));
+  }
   if (query) {
     const q = query.toLowerCase();
     items = items.filter(c =>
@@ -2081,6 +2399,7 @@ function renderExplore(filter, query) {
       c.creator?.toLowerCase().includes(q) ||
       c.description?.toLowerCase().includes(q) ||
       c.category?.toLowerCase().includes(q) ||
+      c.game?.toLowerCase().includes(q) ||
       c.tags?.some(t => t.toLowerCase().includes(q))
     );
   }
@@ -2089,17 +2408,19 @@ function renderExplore(filter, query) {
     : `<div class="empty-state" style="grid-column:1/-1"><h3>No results</h3><p>Try a different filter or search term.</p></div>`;
 }
 
-window.exploreFilter = function(filter, btn) {
+window.exploreFilter = function(btn) {
   document.querySelectorAll('#explore-filters .filter-tab').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
-  const q = document.getElementById('explore-search')?.value || '';
-  renderExplore(filter, q);
+  refreshExplore();
 };
 
-window.exploreSearch = function(q) {
-  const activeFilter = document.querySelector('#explore-filters .filter-tab.active')?.textContent?.toLowerCase() || 'all';
-  renderExplore(activeFilter, q);
-};
+function refreshExplore() {
+  renderExplore(
+    document.querySelector('#explore-filters .filter-tab.active')?.dataset.filter || 'all',
+    document.getElementById('explore-search')?.value || '',
+    document.getElementById('explore-genre')?.value || '');
+}
+window.refreshExplore = refreshExplore;
 
 // ─── Collection helpers ───────────────────────────────────────
 
@@ -2123,7 +2444,7 @@ function buildCollectionCard(col) {
       </div>
       <div class="collection-info">
         <div class="collection-name">${esc(col.name)}</div>
-        <div class="collection-count">${(col.creations||[]).length} creation${(col.creations||[]).length!==1?'s':''}</div>
+        <div class="collection-count">${(col.creations||[]).length} cartridge${(col.creations||[]).length!==1?'s':''}</div>
       </div>
     </div>`;
 }
@@ -2132,22 +2453,22 @@ window.openCreateCollectionModal = function() {
   if (!State.currentUser) { openAuthModal('login'); return; }
   Modal.open(`
     <div class="modal-header">
-      <div class="modal-title">New Collection</div>
+      <div class="modal-title">New Memory Card</div>
       <button type="button" class="modal-close" onclick="Modal.close()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="form-group">
-        <label class="form-label">Collection Name</label>
-        <input class="form-input" id="col-name" placeholder="e.g. My Artwork, Beat Library…" maxlength="60">
+        <label class="form-label">Name</label>
+        <input class="form-input" id="col-name" placeholder="e.g. Best Boss Fights" maxlength="60">
       </div>
       <div class="form-group">
         <label class="form-label">Description (optional)</label>
-        <textarea class="form-input" id="col-desc" placeholder="What's in this collection?" maxlength="200"></textarea>
+        <textarea class="form-input" id="col-desc" placeholder="What's on this memory card?" maxlength="200"></textarea>
       </div>
     </div>
     <div class="modal-footer">
       <button type="button" class="btn btn-ghost" onclick="Modal.close()">Cancel</button>
-      <button type="button" class="btn btn-create" onclick="createCollection()">Create Collection</button>
+      <button type="button" class="btn btn-create" onclick="createCollection()">Create</button>
     </div>
   `);
 };
@@ -2155,11 +2476,11 @@ window.openCreateCollectionModal = function() {
 window.createCollection = async function() {
   if (!requireOnline()) return;
   const name = document.getElementById('col-name')?.value?.trim();
-  if (!name) { Toast.error('Please enter a collection name.'); return; }
+  if (!name) { Toast.error('Please enter a name.'); return; }
   const desc = document.getElementById('col-desc')?.value?.trim() || '';
   await fsAddCollection({ name, description: desc });
   Modal.close();
-  Toast.success(`Collection "${name}" created!`);
+  Toast.success(`Memory card "${name}" created!`);
   navigate('collections');
 };
 
@@ -2220,6 +2541,11 @@ window.showUploadForm = function(type) {
       </div>
 
       ${isTextOnly ? '' : `
+      ${type === 'video' ? `
+      <div class="form-group">
+        <label class="form-label" for="upload-game">Game</label>
+        <input class="form-input" id="upload-game" placeholder="Which game is this?" maxlength="60">
+      </div>` : ''}
       <div class="form-group">
         <label class="form-label">Category</label>
         <select class="form-input" id="upload-category">${getCategoryOptions(type)}</select>
@@ -2244,12 +2570,100 @@ window.showUploadForm = function(type) {
   }
 };
 
+// ─── Go live / add a stream link ──────────────────────────────
+
+window.showLiveForm = function() {
+  const wrap = document.getElementById('upload-form-wrap');
+  if (!wrap) return;
+  wrap.classList.remove('hidden');
+  wrap.innerHTML = `
+    <form class="creation-card" id="live-form" style="padding:var(--space-lg);margin-bottom:var(--space-lg)">
+      <h2 class="pixel-title">GO LIVE</h2>
+      <p class="text-secondary mb-md" style="font-size:0.85rem">
+        Start your stream on Twitch, YouTube or Kick as usual, then paste its link here. It plays on the TV on the home page.
+      </p>
+      <div class="form-group">
+        <label class="form-label" for="live-link">Stream or video link <span style="color:var(--danger)">*</span></label>
+        <input class="form-input" id="live-link" placeholder="twitch.tv/yourname" maxlength="300" autocomplete="off" autocapitalize="off">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="live-title">Title <span style="color:var(--danger)">*</span></label>
+        <input class="form-input" id="live-title" placeholder="What are you playing?" maxlength="100">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="live-game">Game</label>
+        <input class="form-input" id="live-game" maxlength="60">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="live-desc">Description</label>
+        <textarea class="form-input" id="live-desc" maxlength="2000"></textarea>
+      </div>
+      <label class="live-check"><input type="checkbox" id="live-now" checked> I am live right now</label>
+      <div class="modal-footer" style="padding:0;margin-top:var(--space-md)">
+        <button type="button" class="btn btn-ghost" onclick="document.getElementById('upload-form-wrap').classList.add('hidden')">Cancel</button>
+        <button type="submit" class="btn btn-create" id="live-submit">Publish</button>
+      </div>
+    </form>`;
+  document.getElementById('live-form').addEventListener('submit', submitLive);
+  wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+async function submitLive(e) {
+  e.preventDefault();
+  if (!requireOnline()) return;
+  const val = id => document.getElementById(id).value.trim();
+  const { embed, error } = parseStreamLink(val('live-link'));
+  if (error) { Toast.error(error); return; }
+  const title = val('live-title');
+  if (!title) { Toast.error('Please enter a title.'); return; }
+
+  let isLive = document.getElementById('live-now').checked;
+  // Twitch videos and clips are always recordings.
+  if (embed.platform === 'twitch' && embed.kind !== 'channel') isLive = false;
+  // A recording is a replay; a channel can go on and off air.
+  const type = isLive || embed.kind === 'channel' ? 'live' : 'video';
+
+  const btn = document.getElementById('live-submit');
+  btn.disabled = true;
+  try {
+    const id = await fsAddCreation({
+      type, title, embed, isLive, game: val('live-game'), description: val('live-desc'),
+      category: type === 'live' ? 'Live Stream' : 'Gameplay Clip',
+      coverColor: 'linear-gradient(135deg,#1a0030,#001a40,#050010)',
+    });
+    if (!id) return;
+    Toast.success(isLive ? 'You are ON AIR!' : 'Published to Shadow of Salem!');
+    // Give the live listener a moment to deliver the new document
+    setTimeout(() => navigate('viewer', { id }), 400);
+  } catch (err) {
+    console.error(err);
+    Toast.error('Could not publish. Please try again.');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+window.setOnAir = async function(id, on) {
+  if (!requireOnline()) return;
+  try {
+    const fields = on ? { isLive: true, liveAt: Date.now() } : { isLive: false };
+    await fsUpdateCreation(id, fields);
+    const c = State.getCreation(id);
+    if (c) Object.assign(c, fields);
+    Toast.success(on ? 'You are ON AIR!' : 'Broadcast ended.');
+    if (State.currentPage === 'viewer' && State.currentCreationId === id) renderPage('viewer', { id });
+  } catch (err) {
+    console.error(err);
+    Toast.error('Could not update. Please try again.');
+  }
+};
+
 function getCategoryOptions(type) {
   const opts = {
-    music: ['Electronic','Hip-Hop','Ambient','Techno','Lo-Fi','Jazz','Classical','Pop','Rock','R&B','Experimental','Other'],
+    music: ['Game Soundtrack','Chiptune','Electronic','Hip-Hop','Ambient','Techno','Lo-Fi','Jazz','Classical','Pop','Rock','R&B','Experimental','Other'],
     audio: ['Podcast','Meditation','Sound Effects','Beats','Field Recording','Spoken Word','ASMR','Other'],
-    video: ['Short Film','Music Video','Animation','Documentary','Experimental','Reel','Tutorial','Other'],
-    art:   ['Digital Painting','Photography','Concept Art','Abstract','Illustration','Generative','3D Art','Other'],
+    video: ['Gameplay Clip','Full Run','Speedrun','Boss Fight','Short Film','Music Video','Animation','Documentary','Experimental','Reel','Tutorial','Other'],
+    art:   ['Pixel Art','Fan Art','Digital Painting','Photography','Concept Art','Abstract','Illustration','Generative','3D Art','Other'],
   };
   return (opts[type] || opts.art).map(o => `<option value="${o}">${o}</option>`).join('');
 }
@@ -2399,6 +2813,7 @@ window.submitCreation = async function(type) {
       description,
       category:    document.getElementById('upload-category')?.value || '',
       tags,
+      game:        document.getElementById('upload-game')?.value?.trim() || '',
       coverColor:  'linear-gradient(135deg,#0a000f,#1a002a,#050010)',
       hasLocalMedia: !!localUrl && !r2Result, // only true when no R2 upload happened
       // R2 permanent fields — stored in Firestore for cross-device delivery
@@ -2461,7 +2876,7 @@ window.runSearch = function(query) {
   const results = document.getElementById('search-results');
   if (!results) return;
   if (!query?.trim()) {
-    results.innerHTML = `<div class="empty-state"><p>Start typing to search creations and creators.</p></div>`;
+    results.innerHTML = `<div class="empty-state"><p>Start typing to search cartridges and players.</p></div>`;
     return;
   }
   const q = query.toLowerCase();
@@ -2470,6 +2885,7 @@ window.runSearch = function(query) {
     c.creator?.toLowerCase().includes(q) ||
     c.description?.toLowerCase().includes(q) ||
     c.category?.toLowerCase().includes(q) ||
+    c.game?.toLowerCase().includes(q) ||
     c.tags?.some(t => t.toLowerCase().includes(q))
   );
 
@@ -2485,11 +2901,11 @@ window.runSearch = function(query) {
 
   let html = '';
   if (creations.length) {
-    html += `<div class="section-header mb-md"><span class="section-title">Creations (${creations.length})</span></div>`;
+    html += `<div class="section-header mb-md"><span class="section-title">Cartridges (${creations.length})</span></div>`;
     html += `<div class="grid-3 mb-lg">${creations.map(c => buildCreationCard(c)).join('')}</div>`;
   }
   if (creators.length) {
-    html += `<div class="section-header mb-md mt-lg"><span class="section-title">Creators (${creators.length})</span></div>`;
+    html += `<div class="section-header mb-md mt-lg"><span class="section-title">Players (${creators.length})</span></div>`;
     html += `<div style="display:flex;flex-direction:column;gap:12px">${creators.map(cr => `
       <div class="creation-card" style="display:flex;align-items:center;gap:14px;padding:16px;cursor:pointer"
            onclick="navigate('profile',{profileId:'${esc(cr.id)}'})">
@@ -2914,7 +3330,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-  if (e.code === 'Space')                    { e.preventDefault(); OmegaPlayer.togglePlay(); }
+  if (e.code === 'Space' && !e.target.closest?.('button, a, [role="link"]')) { e.preventDefault(); OmegaPlayer.togglePlay(); }
   if (e.code === 'KeyK')                       OmegaPlayer.togglePlay();
   if (e.code === 'ArrowRight' && e.altKey)     OmegaPlayer.next();
   if (e.code === 'ArrowLeft'  && e.altKey)     OmegaPlayer.prev();
@@ -2960,8 +3376,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const { page, params } = hashToRoute(raw);
   navigate(page, params);
 
-  // Smoothly remove the startup screen now that the app is ready.
-  Startup.dismiss();
+  // PRESS START (first visit of the session), then remove the startup screen.
+  pressStart(() => Startup.dismiss());
 });
 
 // Expose to HTML onclick handlers
