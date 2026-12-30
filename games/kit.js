@@ -226,6 +226,9 @@ export function mountGame(canvas, def, { best = 0, name = 'AAA', getsOnBoard, on
   }
 
   function onButton(btn) {
+    // START pauses and carries on; SELECT moves through a list. Games never see them.
+    if (btn === 'start') btn = screen === 'play' ? 'b' : 'a';
+    if (btn === 'select') { if (screen !== 'modes') return; btn = 'down'; }
     if (screen === 'play') {
       if (btn === 'b') screen = 'pause';
       else if (bannerFor <= 0) game.press?.(btn);

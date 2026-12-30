@@ -30,7 +30,7 @@ const SETTING_LABELS = [
   ['scanlines', 'Scanlines',        'CRT lines over the screen'],
   ['flicker',   'Flicker', 'Blinking text and other flashes'],
   ['sound',     'Console sounds',   'Beeps, boot chime and game effects'],
-  ['pad',       'Controller',       'Arrows and A/B buttons on the screen'],
+  ['pad',       'Controller',       'Arrows, SELECT, START, B and A on the screen'],
 ];
 
 window.openConsoleSettings = function () {
@@ -45,7 +45,7 @@ window.openConsoleSettings = function () {
           <span><strong>${label}</strong><small>${hint}</small></span>
           <span class="option-state">${settings[key] ? 'ON' : 'OFF'}</span>
         </button>`).join('')}
-      <p class="option-help">Arrow keys or D-pad: move · Enter or A: select · Esc or B: back</p>
+      <p class="option-help">Arrow keys or D-pad: move · Enter or A: select · Esc or B: back · START: play or pause · SELECT: next game</p>
       <p class="option-help">All games here are original. Shadow of Salem is not connected to Atari or Nintendo.</p>
     </div>`);
   document.querySelectorAll('[data-setting]').forEach(row => row.addEventListener('click', () => {
@@ -131,11 +131,11 @@ export function pressStart(done) {
 let bootHandler = null; // lets a gamepad press start
 
 // ─── Input ────────────────────────────────────────────────────
-// Buttons: up, down, left, right, a, b.
+// Buttons: up, down, left, right, a, b, start, select.
 // While a game is running it takes over with Input.capture(handler).
 
 export const Input = {
-  held: { up: false, down: false, left: false, right: false, a: false, b: false },
+  held: { up: false, down: false, left: false, right: false, a: false, b: false, start: false, select: false },
   // Separate controls for two-player games
   p1: { up: false, down: false }, p2: { up: false, down: false },
   _handler: null,
@@ -161,6 +161,8 @@ function press(btn, down) {
     if (Input.menu(btn)) return;
     if (btn === 'b') { openMenu(); return; }
   }
+  if (btn === 'start') btn = 'a';
+  if (btn === 'select') btn = 'down';
   if (btn === 'a') {
     const el = document.activeElement;
     if (!el || el === document.body) moveFocus('down');
@@ -299,20 +301,20 @@ window.addEventListener('pointerdown', e => {
 
 // ─── On-screen pad ────────────────────────────────────────────
 
-document.querySelectorAll('.touch-pad .ab [data-btn]').forEach(el => {
-  const btn = el.dataset.btn;
+document.querySelectorAll('.touch-pad :is(.ab, .ss) [data-btn]').forEach(el => {
+  const btn = el.dataset.btn, waits = btn === 'a' || btn === 'start';
   const up = () => { el.classList.remove('down'); press(btn, false); };
   el.addEventListener('pointerdown', e => {
     e.preventDefault(); // keep focus on the page, not on the pad
     el.setPointerCapture?.(e.pointerId);
     el.classList.add('down');
-    if (btn !== 'a') press(btn, true);
+    if (!waits) press(btn, true);
     else if (Input._handler) press(btn, true);
   });
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);
   // Selecting waits for the click so playback and links count as a user action.
-  el.addEventListener('click', () => { if (btn === 'a' && !Input._handler && !justCaptured()) press('a', true); });
+  el.addEventListener('click', () => { if (waits && !Input._handler && !justCaptured()) press(btn, true); });
   el.addEventListener('mousedown', e => e.preventDefault());
   el.addEventListener('contextmenu', e => e.preventDefault());
 });
@@ -370,7 +372,7 @@ function pollPads(now) {
   const state = {
     up: on(12) || ax(1, -1), down: on(13) || ax(1, 1),
     left: on(14) || ax(0, -1), right: on(15) || ax(0, 1),
-    a: on(0) || on(9), b: on(1),
+    a: on(0), b: on(1), start: on(9), select: on(8),
   };
   if (document.hasFocus()) {
     if (Input._handler) pads.slice(0, 2).forEach((p, i) => {
@@ -382,7 +384,7 @@ function pollPads(now) {
       if (state[btn] !== !!padPrev[btn]) {
         press(btn, state[btn]);
         padNext[btn] = now + 400;
-      } else if (state[btn] && !Input._handler && btn !== 'a' && btn !== 'b' && now > padNext[btn]) {
+      } else if (state[btn] && !Input._handler && /up|down|left|right/.test(btn) && now > padNext[btn]) {
         press(btn, true);
         padNext[btn] = now + 140;
       }
