@@ -7,17 +7,17 @@
    • Firebase SDK       cache-first (URLs are versioned and never change).
    • Google Fonts       cached after first use.
    • Images             network-first, most recent MAX_IMAGES kept offline.
-   • Audio, video, Firestore, Auth and uploads are never intercepted.
+   • Firestore, Auth and uploads are never intercepted.
 
-   When adding a new app file, add it to APP_SHELL.
+   When adding a new app file or game, add it to APP_SHELL.
    When upgrading Firebase, change SDK_BASE here, in firebase.js and app.js.
 ═══════════════════════════════════════════════════════════ */
 
 // Caches are shared by every app on the same origin, so only ever touch
 // caches that start with this prefix.
 const PREFIX       = 'shadow-of-salem-';
-const STATIC_CACHE = PREFIX + 'static-v1';
-const IMAGE_CACHE  = PREFIX + 'images-v1';
+const STATIC_CACHE = PREFIX + 'static-v2';
+const IMAGE_CACHE  = PREFIX + 'images-v2';
 
 const MAX_IMAGES      = 60;
 const NETWORK_TIMEOUT = 4000; // ms before falling back to a cached copy
@@ -27,11 +27,20 @@ const SDK_BASE = 'https://www.gstatic.com/firebasejs/12.19.0/';
 const APP_SHELL = [
   './',
   'style.css',
-  'retro.css',
   'app.js',
   'console.js',
-  'streams.js',
-  'arcade.js',
+  'games/bell-candle.js',
+  'games/broom-duel.js',
+  'games/crypt-of-ash.js',
+  'games/glass-breaker.js',
+  'games/index.js',
+  'games/kit.js',
+  'games/platformer.js',
+  'games/raven-raid.js',
+  'games/rune-fall.js',
+  'games/salem-run.js',
+  'games/sprites.js',
+  'games/witch-hunt.js',
   'firebase.js',
   'storage.js',
   'pwa.js',
