@@ -346,31 +346,34 @@ const Pages = {
       document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })
         .then(() => { if (!isOn()) document.exitFullscreen(); }).catch(() => {});
     };
-    const closeTv = () => {
-      if (!isOn()) return;
-      document.body.classList.remove('tv-on');
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-      start.textContent = game.screen === 'pause' ? 'CONTINUE' : 'START';
-      start.focus({ preventScroll: true });
+    // Leaving a game always goes back to the TV where games are chosen
+    let left = false;
+    const exit = () => {
+      if (left) return;
+      left = true;
+      if (go) history.back(); else navigate('home');
     };
     const game = mountGame(document.getElementById('game-canvas'), def, {
-      best: bestOf(id), name: playerName(), onStart: openTv, onQuit: closeTv,
+      best: bestOf(id), name: playerName(), onStart: openTv, onQuit: exit,
       getsOnBoard: score => getsOnBoard(id, score), onScore: (name, score) => addScore(id, name, score),
     });
-    const exit = () => { game.leave(); closeTv(); };
-    // Esc or the phone's back button ends full screen without telling the game
-    const onFull = () => { if (!document.fullscreenElement && isOn()) exit(); };
+    // Esc or the phone's back button ends full screen without telling the game.
+    // Wait a moment: the same press may already be changing the page.
+    const onFull = () => { if (!document.fullscreenElement && isOn()) setTimeout(exit, 100); };
     document.addEventListener('fullscreenchange', onFull);
     document.getElementById('tv-exit').addEventListener('click', exit);
     start.addEventListener('click', () => game.start());
     start.focus({ preventScroll: true }); // Enter starts straight away
     _leavePage = () => {
+      left = true;
       document.removeEventListener('fullscreenchange', onFull);
       game.stop();
-      closeTv();
+      document.body.classList.remove('tv-on');
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     };
     showBoard(id);
     if (go) game.start(); // chosen on the TV: straight into the game
+    tvGame = id; // the menu opens on this game afterwards
     try { localStorage.setItem('sos-last', id); } catch (_) {}
   },
 

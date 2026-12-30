@@ -271,6 +271,7 @@ window.addEventListener('keydown', e => {
     return;
   }
   const el = e.target;
+  if (e.repeat && (e.code === 'Escape' || e.code === 'Enter')) return; // still held from the last screen
   if (e.code === 'Escape') {
     if (window.Modal?._open || e.defaultPrevented) return; // app.js closes modals
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) { el.blur(); return; }
