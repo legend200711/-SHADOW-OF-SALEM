@@ -30,7 +30,7 @@ const SETTING_LABELS = [
   ['scanlines', 'Scanlines',        'CRT lines over the screen'],
   ['flicker',   'Flicker', 'Blinking text and other flashes'],
   ['sound',     'Console sounds',   'Beeps, boot chime and game effects'],
-  ['pad',       'On-screen pad',    'D-pad and A/B buttons on phones'],
+  ['pad',       'Controller',       'Arrows and A/B buttons on the screen'],
 ];
 
 window.openConsoleSettings = function () {
