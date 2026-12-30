@@ -78,7 +78,11 @@ const SOUNDS = {
   over:    [[392, 0, 0.15], [330, 0.15, 0.15], [262, 0.3, 0.15], [196, 0.45, 0.35]],
 };
 
-export function sfx(name) {
+export function sfx(name) { playNotes(SOUNDS[name] || []); }
+/** One note of music: pitch in Hz, length and delay in seconds. */
+export function note(freq, len = 0.15, wave = 'square', at = 0) { playNotes([[freq, at, len, wave]]); }
+
+function playNotes(list) {
   if (!settings.sound) return;
   try {
     // Browsers only allow audio after the visitor has pressed something.
@@ -86,7 +90,7 @@ export function sfx(name) {
     audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume();
     const now = audioCtx.currentTime;
-    for (const [freq, at, len, wave = 'square'] of SOUNDS[name] || []) {
+    for (const [freq, at, len, wave = 'square'] of list) {
       const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
       osc.type = wave;
       osc.frequency.value = freq;

@@ -1,6 +1,6 @@
 # SHADOW OF SALEM
 
-A **retro gaming website**. Original games in the style of Atari, Nintendo, Super Nintendo, Nintendo 64, Sega, Game Boy and Game Boy Color games, played in the browser on the Omega Console. Every game is written for this site: no emulators, no ROMs, no links to other platforms. Not connected to Atari, Nintendo or Sega.
+A **retro gaming website**. Original games in the style of Atari, Nintendo, Super Nintendo, Nintendo 64, Sega, Sega Saturn, Game Boy and Game Boy Color games, played in the browser on the Omega Console. Every game is written for this site: no emulators, no ROMs, no links to other platforms. Not connected to Atari, Nintendo or Sega.
 
 ## Games
 
@@ -14,13 +14,14 @@ Six for each console:
 | SUPER SALEM (Super Nintendo style) | Salem Kart, Sky Castles, Potion Swap, Moon Duel, Ghost Bomber, Tower Guard |
 | SALEM 3D (Nintendo 64 style) | Star Islands, Broom Squadron, Ghost Halls, Moon Marble, Bumper Island, Pumpkin Bowling |
 | BLAZE 16 (Sega style) | Shadow Dash, Grave Brawl, Night Wing, Cart Chase, Pumpkin Patrol, Frost Run |
+| ECLIPSE 32 (Sega Saturn style) | Phantom Patrol, Dream Flyer, Monster Dance, Pumpkin Tanks, Haunted Hoops, Storm Riders |
 | OMEGA (Atari style) | Witch Hunt 1692, Raven Raid, Bell & Candle, Glass Breaker, Broom Duel (1 or 2 players), Comet Storm |
 
 Consoles are listed in `CONSOLES` in `games/index.js`; a game's `era` is its console's id. A console with `handheld: true` swaps the TV and controller for the handheld (`body.handheld`) while its game runs. Pocket games are drawn in greys and `kit.js` turns them into four greens.
 
 ### Adding a game
 
-1. Write `games/<name>.js`. It exports `{ id, title, era, blurb, help, art, create }`; copy a short one such as `glass-breaker.js` as a start. `kit.js` has the drawing, collision and maze helpers, and runs the title, pause and game-over screens. `poly.js` is a small 3D engine for the Nintendo 64 style games.
+1. Write `games/<name>.js`. It exports `{ id, title, era, blurb, help, art, create }`; copy a short one such as `glass-breaker.js` as a start. `kit.js` has the drawing, collision and maze helpers, and runs the title, pause and game-over screens. `poly.js` is a small 3D engine for the Nintendo 64 and Sega Saturn style games.
 2. Import it in `games/index.js` and add it to `GAMES`.
 3. Add the file to `APP_SHELL` in `sw.js`.
 
