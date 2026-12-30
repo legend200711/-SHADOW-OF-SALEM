@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════
    SHADOW OF SALEM — style.css
-   A retro console: moulded plastic, a CRT, cartridges.
+   A retro console: moulded plastic, a CRT, a controller.
 ═══════════════════════════════════════════════════════════ */
 
 :root {
@@ -145,16 +145,7 @@ body.fx-scanlines::after {
 .btn-ghost { background: var(--shell); box-shadow: var(--bevel); color: var(--text-secondary); }
 .btn-ghost:hover { color: #fff; }
 
-.filter-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: var(--space-lg); }
-.filter-tab { font: 400 0.6rem/1.5 var(--font-pixel); padding: 11px 12px; color: var(--text-secondary); background: var(--shell); box-shadow: var(--bevel); }
-.filter-tab:hover { color: #fff; }
-.filter-tab.active { color: var(--electric); background: #000; box-shadow: inset 0 0 0 2px var(--electric); }
 
-.form-input { width: 100%; background: #000; border: 2px solid var(--shell-hi); border-radius: 0; padding: 10px 14px; font-size: 1rem; }
-.form-input:focus { border-color: var(--electric); }
-.form-input::placeholder { color: var(--text-muted); }
-textarea.form-input { resize: vertical; min-height: 90px; }
-.game-search { margin-bottom: var(--space-md); }
 
 
 /* ─── Home: the CRT ──────────────────────────────────────── */
@@ -164,13 +155,12 @@ textarea.form-input { resize: vertical; min-height: 90px; }
 .crt-screen canvas { display: block; width: 100%; max-width: calc(66vh * 4 / 3); margin: 0 auto; aspect-ratio: 4 / 3; }
 .crt-panel { display: flex; align-items: center; gap: 10px; padding: 14px 4px; }
 .crt-brand { font: 700 0.65rem/1 var(--font-brand); letter-spacing: .14em; color: var(--text-secondary); white-space: nowrap; }
-.crt-now { flex: 1; min-width: 0; text-align: right; font-size: 0.85rem; color: var(--electric); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crt-knob { padding: 9px 13px; background: var(--shell-hi); box-shadow: inset 2px 2px 0 #4a4a86, inset -2px -2px 0 var(--shell-lo); }
 .crt-knob:active { box-shadow: inset 2px 2px 0 var(--shell-lo); }
 
 .game-select { display: flex; flex-direction: column; gap: 12px; }
 .select-list { background: #000; box-shadow: inset 0 0 0 2px var(--shell-hi); padding: 6px; }
-.game-select .select-list { flex: 1 1 0; min-height: 230px; overflow-y: auto; }
+.game-select .select-list { position: relative; flex: 1 1 0; min-height: 230px; overflow-y: auto; }
 .select-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; padding: 11px 10px; text-align: left; font-size: 0.9rem; }
 .select-row b { font: 400 0.55rem/1 var(--font-pixel); color: var(--neon-gold); }
 .select-row:hover, .select-row.active { background: var(--shell); }
@@ -178,35 +168,6 @@ textarea.form-input { resize: vertical; min-height: 90px; }
 .select-row:focus, .select-row:focus-visible { outline-offset: -3px; }
 
 .shelf-title { margin: 38px 0 18px; }
-
-/* ─── Cartridges ─────────────────────────────────────────── */
-.cart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 24px; }
-.cart-grid .empty-state { grid-column: 1 / -1; }
-.cartridge {
-  --label: var(--electric);
-  position: relative; display: flex; flex-direction: column; cursor: pointer;
-  background: linear-gradient(180deg, #24244a, #14142b);
-  border-radius: 8px 8px 2px 2px; box-shadow: var(--bevel);
-  padding: 26px 12px 20px; transition: transform .15s;
-}
-.cartridge--nintendo { --label: #ff5a5a; background: linear-gradient(180deg, #3a3a52, #20202f); }
-.cartridge--atari    { --label: var(--neon-gold); background: linear-gradient(180deg, #2a1c14, #120c0a); }
-.cartridge::before { /* grip */
-  content: ''; position: absolute; top: 8px; left: 28%; right: 28%; height: 10px;
-  background: repeating-linear-gradient(90deg, rgba(0,0,0,.6) 0 3px, rgba(255,255,255,.12) 3px 6px);
-}
-.cartridge::after { /* connector pins */
-  content: ''; position: absolute; bottom: 0; left: 14%; right: 14%; height: 9px;
-  background: repeating-linear-gradient(90deg, #a67c22 0 6px, #06060f 6px 10px);
-}
-.cartridge:hover { transform: translateY(-6px); }
-.cover { width: 100%; aspect-ratio: 4 / 3; display: block; border-top: 4px solid var(--label); background: #000; }
-.cart-body { flex: 1; display: flex; flex-direction: column; background: #0b0b18; padding: 12px; }
-.cart-title { font-weight: 700; }
-.cart-desc { font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 12px; }
-.cart-foot { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; white-space: nowrap; font: 400 0.5rem/1.5 var(--font-pixel); color: var(--label); }
-.cartridge.inserting { animation: insert .26s steps(6) forwards; pointer-events: none; }
-@keyframes insert { to { transform: translateY(46px); clip-path: inset(0 0 46px 0); } }
 
 /* ─── Playing ────────────────────────────────────────────── */
 .arcade-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-lg); align-items: start; padding-top: var(--space-lg); }
@@ -300,8 +261,7 @@ textarea.form-input { resize: vertical; min-height: 90px; }
   body.fx-flicker .startup-ready .startup-status { animation: blink 1.2s steps(1) infinite; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .startup-logo, .cartridge.inserting { animation: none; }
-  .cartridge:hover { transform: none; }
+  .startup-logo { animation: none; }
 }
 
 /* ─── Smaller screens, handheld pad ──────────────────────── */
@@ -386,16 +346,17 @@ body.tv-on:not(.pad-hidden) .touch-pad {
   .hud { gap: 14px; padding: 8px 14px; font-size: 0.5rem; }
   .hud-power { display: none; }
   .tv-deck, .arcade-layout { padding-top: 14px; gap: 18px; }
+  /* TV, list and controller always fit on one screen */
+  .tv-deck { --room: calc(100vh - var(--mobile-header) - var(--pad-height) - 40px); display: flex; flex-direction: column; height: max(330px, var(--room)); padding-bottom: 12px; }
+  .tv-deck .crt { align-self: center; width: min(100%, (max(330px, var(--room)) - 260px) * 4 / 3); min-width: 230px; }
+  .tv-deck .game-select { flex: 1; min-height: 0; }
+  .tv-deck .select-list { min-height: 0; max-height: none; flex: 1 1 0; }
+  .omega-main:has(.tv-deck) { padding-bottom: var(--pad-height); }
+  .mobile-nav-drawer, .mobile-nav-overlay { bottom: var(--pad-height); }
   .crt { padding: 10px 10px 0; }
   .crt-brand { display: none; }
-  .crt-now { text-align: left; }
   .play-deck { gap: 14px; font-size: 0.78rem; }
   .crt-screen canvas { max-width: none; }
-  .cart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-  .cartridge { padding: 24px 7px 16px; }
-  .cart-desc { display: none; }
-  .cart-title { font-size: 0.85rem; margin-bottom: 8px; }
-  .cart-foot { flex-direction: column; gap: 2px; font-size: 0.42rem; }
 
   body:not(.pad-hidden) { --pad-height: calc(150px + var(--safe-bottom)); }
   body:not(.pad-hidden, .tv-on) .touch-pad {
@@ -417,4 +378,7 @@ body.tv-on:not(.pad-hidden) .touch-pad {
 @media (max-width: 700px) and (max-height: 430px) {
   body:not(.pad-hidden) { --pad-height: 0px; }
   body:not(.pad-hidden, .tv-on) .touch-pad { display: none; }
+}
+@supports (height: 100dvh) {
+  @media (max-width: 700px) { .tv-deck { --room: calc(100dvh - var(--mobile-header) - var(--pad-height) - 40px); } }
 }

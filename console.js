@@ -139,6 +139,7 @@ export const Input = {
   // Separate controls for two-player games
   p1: { up: false, down: false }, p2: { up: false, down: false },
   _handler: null,
+  menu: null, // the home page's game list: menu(btn) returns true if it used the button
   capture(handler) { this._handler = handler; this.reset(); document.activeElement?.blur?.(); },
   release()        { this._handler = null; this.reset(); },
   reset()          { for (const o of [this.held, this.p1, this.p2]) for (const k in o) o[k] = false; },
@@ -154,12 +155,25 @@ function press(btn, down) {
   if (!down) return;
   if (bootHandler) { bootHandler(); return; }
   document.body.classList.add('pad-nav');
+  const elsewhere = isOpen('modal-container') || document.querySelector('.mobile-nav-drawer.open')
+    || document.activeElement?.closest?.('.omega-nav, .hud, .mobile-header');
+  if (Input.menu && !elsewhere) {
+    if (Input.menu(btn)) return;
+    if (btn === 'b') { openMenu(); return; }
+  }
   if (btn === 'a') {
     const el = document.activeElement;
     if (!el || el === document.body) moveFocus('down');
     else { sfx('select'); el.click(); }
   } else if (btn === 'b') goBack();
   else moveFocus(btn);
+}
+
+/** B on the home page goes to the site menu. */
+function openMenu() {
+  sfx('back');
+  if (getComputedStyle(document.querySelector('.omega-nav')).display !== 'none') document.querySelector('.omega-nav .nav-link').focus();
+  else { window.toggleMobileNav(); document.querySelector('.mobile-nav-drawer .nav-link').focus(); }
 }
 
 const isOpen = id => !document.getElementById(id)?.classList.contains('hidden');
@@ -186,9 +200,6 @@ function focusables() {
     .filter(el => {
       if (el.disabled || el.type === 'file' || el.closest('.touch-pad, .startup-screen')) return false;
       if (scope === document && el.closest('.mobile-nav-drawer')) return false;
-      // A cartridge is one stop; its small buttons are on the detail page.
-      const cart = el.closest('.cartridge');
-      if (cart && cart !== el) return false;
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
     });
@@ -254,6 +265,7 @@ window.addEventListener('keydown', e => {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     e.preventDefault();
     e.stopPropagation();
+    if (e.repeat) return;
     twoPlayer(e.code, true);
     press(btn, true);
     return;
@@ -265,7 +277,7 @@ window.addEventListener('keydown', e => {
     press('b', true);
     return;
   }
-  if (e.code === 'Enter' && el.matches?.('[role="link"][tabindex="0"]')) {
+  if (e.code === 'Enter' && Input.menu && el === document.body) {
     e.preventDefault();
     press('a', true);
     return;
