@@ -1,7 +1,6 @@
 /* ═══════════════════════════════════════════════════════════
    SHADOW OF SALEM — pwa.js
    Service worker registration, install button, offline banner.
-   Independent of Firebase so it works even if the SDK fails to load.
 ═══════════════════════════════════════════════════════════ */
 
 if ('serviceWorker' in navigator) {

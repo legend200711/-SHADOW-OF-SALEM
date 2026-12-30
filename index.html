@@ -22,7 +22,7 @@
 <body>
 
 <!-- ═══════════════════════════════════════════════════
-     STARTUP SCREEN — shown immediately while Firebase boots
+     STARTUP SCREEN — shown immediately
 ═══════════════════════════════════════════════════ -->
 <div id="startup-screen" class="startup-screen" aria-live="polite" aria-label="Shadow of Salem loading">
   <div class="startup-inner">
@@ -50,7 +50,7 @@
     <button class="nav-link" data-page="home" onclick="navigate('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-8 9 8v10H3z"/><path d="M9 21v-7h6v7"/></svg><span>Home</span></button>
     <button class="nav-link" data-page="games" onclick="navigate('games')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="7" width="20" height="11"/><path d="M7 10v5M4.5 12.5h5M15 14h.01M18 11h.01"/></svg><span>Games</span></button>
     <button class="nav-link" data-page="scores" onclick="navigate('scores')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 3h10v7a5 5 0 01-10 0zM7 5H3v2a4 4 0 004 4M17 5h4v2a4 4 0 01-4 4M12 15v4M8 21h8"/></svg><span>High Scores</span></button>
-    <button class="nav-link" data-page="profile" onclick="navigate('profile')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span data-auth-label>Sign In</span></button>
+    <button class="nav-link" data-page="profile" onclick="navigate('profile')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Player Card</span></button>
   </div>
   <button class="nav-install hidden" type="button" data-install-app>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -78,7 +78,7 @@
     <button class="nav-link" data-page="home" onclick="navigate('home');closeMobileNav()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-8 9 8v10H3z"/><path d="M9 21v-7h6v7"/></svg><span>Home</span></button>
     <button class="nav-link" data-page="games" onclick="navigate('games');closeMobileNav()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="7" width="20" height="11"/><path d="M7 10v5M4.5 12.5h5M15 14h.01M18 11h.01"/></svg><span>Games</span></button>
     <button class="nav-link" data-page="scores" onclick="navigate('scores');closeMobileNav()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 3h10v7a5 5 0 01-10 0zM7 5H3v2a4 4 0 004 4M17 5h4v2a4 4 0 01-4 4M12 15v4M8 21h8"/></svg><span>High Scores</span></button>
-    <button class="nav-link" data-page="profile" onclick="navigate('profile');closeMobileNav()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span data-auth-label>Sign In</span></button>
+    <button class="nav-link" data-page="profile" onclick="navigate('profile');closeMobileNav()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Player Card</span></button>
   </div>
   <button class="nav-install hidden" type="button" data-install-app>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -114,7 +114,7 @@
 </div>
 
 <!-- OFFLINE BANNER -->
-<div id="offline-banner" class="offline-banner hidden" role="status">You're offline. Showing saved content.</div>
+<div id="offline-banner" class="offline-banner hidden" role="status">You're offline. The games still work.</div>
 
 <!-- TOAST CONTAINER -->
 <div id="toast-container" class="toast-container" role="status" aria-live="polite"></div>

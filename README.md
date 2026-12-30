@@ -24,7 +24,7 @@ The shelves, high scores, badges and Player Cards pick it up by themselves. A ga
 | `#/games` | All games, with search and filters |
 | `#/play/:id` | Play, with the game's high scores |
 | `#/scores/:id` | High scores for every game |
-| `#/profile/:id` | Player Card: level, XP, badges, best scores |
+| `#/profile` | Player Card: level, XP, badges, best scores |
 
 Anything else opens Home.
 
@@ -40,59 +40,19 @@ In two-player Broom Duel, player one uses W/S and player two the arrow keys, or 
 
 ## Scores
 
-A signed-in player's best scores are saved on their own profile, `users/{uid}.arcade.{gameId}`; guests keep theirs on the device. Levels and badges are worked out from those scores. Scores are sent by the browser, so a determined player could fake one.
+No log in and no accounts. After a good game the player puts in three initials, like on an arcade machine. Each game has a top ten, kept in the browser (`localStorage`, key `sos-scores`), so scores belong to one device and are not shared between players' devices. Levels and badges are worked out from them. Clearing the browser's data clears the scores.
 
 ## Files
 
 ```
 index.html      Page shell, startup screen, navigation
 style.css       All styling
-app.js          Pages, routing, accounts, scores
+app.js          Pages, routing, high scores
 console.js      Options, sounds, keyboard / gamepad / touch input
 games/          kit.js (shared engine), sprites.js, platformer.js, index.js (the list), one file per game
-firebase.js     Firebase start-up
-storage.js      Profile picture and cover uploads (Cloudflare R2)
-r2-worker/      Cloudflare Worker that authorises those uploads
 sw.js, pwa.js, manifest.json   Installing and playing offline
-firestore.rules Firestore security rules
 ```
 
-There is no build step. The built-in games also work offline after the first visit. App files are network-first, so a deploy needs no version bump. When upgrading Firebase, change the version in `sw.js`, `firebase.js` and `app.js`.
+There is no build step. The built-in games also work offline after the first visit. App files are network-first, so a deploy needs no version bump.
 
-Firestore still holds the previous site's `creations`, `collections` and `likes`. The site no longer reads them.
-
-## Deploying the R2 Worker
-
-```bash
-cd r2-worker
-npm install -g wrangler          # if not already installed
-
-# Set secrets (one-time, stored in Cloudflare)
-npx wrangler secret put FIREBASE_PROJECT_ID    # e.g. legend-4af26
-npx wrangler secret put R2_ACCOUNT_ID          # Cloudflare account ID
-npx wrangler secret put R2_ACCESS_KEY_ID       # R2 API token key ID
-npx wrangler secret put R2_SECRET_ACCESS_KEY   # R2 API token secret
-npx wrangler secret put ALLOWED_ORIGIN         # e.g. https://shadowofsalem.pages.dev
-npx wrangler secret put MEDIA_BUCKET_NAME      # e.g. shadow-of-salem-media
-
-npx wrangler deploy
-```
-
-After deploy, copy the Worker URL and set it in [`storage.js`](storage.js):
-
-```js
-export const WORKER_URL        = 'https://shadow-of-salem-r2.<account>.workers.dev';
-export const MEDIA_PUBLIC_BASE = 'https://pub-<hash>.r2.dev'; // or custom domain
-```
-
-### R2 Bucket Setup
-
-1. Go to **Cloudflare Dashboard → R2 → Create bucket** — name it `shadow-of-salem-media`
-2. Enable **Public Access** on the bucket (or add a custom domain)
-3. Copy the public bucket URL → paste into `MEDIA_PUBLIC_BASE` in `storage.js`
-4. Create an **R2 API token** with Object Read & Write on this bucket
-5. Use those credentials as `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` secrets
-
-### CORS on the R2 Bucket
-
-Presigned PUT URLs bypass bucket-level CORS, so no additional CORS configuration on the bucket is required. Worker-level CORS is handled in `r2-worker/src/index.js` and restricted to `ALLOWED_ORIGIN`.
+`firestore.rules` and `r2-worker/` belong to the previous site's database and uploads. The site no longer uses them.
