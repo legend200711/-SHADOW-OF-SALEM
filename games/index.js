@@ -21,16 +21,32 @@ import bellCandle       from './bell-candle.js';
 import glassBreaker     from './glass-breaker.js';
 import broomDuel        from './broom-duel.js';
 import cometStorm       from './comet-storm.js';
+import shadowDash       from './shadow-dash.js';
+import graveBrawl       from './grave-brawl.js';
+import nightWing        from './night-wing.js';
+import mineCart         from './mine-cart.js';
+import pumpkinPatrol    from './pumpkin-patrol.js';
+import frostRun         from './frost-run.js';
+import salemKart        from './salem-kart.js';
+import skyCastle        from './sky-castle.js';
+import potionSwap       from './potion-swap.js';
+import moonDuel         from './moon-duel.js';
+import ghostBomber      from './ghost-bomber.js';
+import towerGuard       from './tower-guard.js';
 
 // Consoles of our own design; ids are the games' `era`.
 export const CONSOLES = [
   { id: 'nintendo', name: 'SALEM',        style: 'Nintendo style' },
   { id: 'gameboy',  name: 'POCKET SALEM', style: 'Game Boy style' },
+  { id: 'snes',     name: 'SUPER SALEM',  style: 'Super Nintendo style' },
+  { id: 'sega',     name: 'BLAZE 16',     style: 'Sega style' },
   { id: 'atari',    name: 'OMEGA',        style: 'Atari style' },
 ];
 
 export const GAMES = [
   castleRace, salemRun, cryptOfAsh, runeFall, hauntedLadders, broomRally,
   moonLeap, midnightCrossing, crateKeeper, pumpkinCatch, salemSerpent, batCave,
+  salemKart, skyCastle, potionSwap, moonDuel, ghostBomber, towerGuard,
+  shadowDash, graveBrawl, nightWing, mineCart, pumpkinPatrol, frostRun,
   witchHunt, ravenRaid, bellCandle, glassBreaker, broomDuel, cometStorm,
 ];

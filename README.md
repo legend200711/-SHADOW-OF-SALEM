@@ -1,6 +1,6 @@
 # SHADOW OF SALEM
 
-A **retro gaming website**. Original games in the style of Atari, Nintendo and Game Boy games, played in the browser on the Omega Console. Every game is written for this site: no emulators, no ROMs, no links to other platforms. Not connected to Atari or Nintendo.
+A **retro gaming website**. Original games in the style of Atari, Nintendo, Super Nintendo, Sega and Game Boy games, played in the browser on the Omega Console. Every game is written for this site: no emulators, no ROMs, no links to other platforms. Not connected to Atari, Nintendo or Sega.
 
 ## Games
 
@@ -10,6 +10,8 @@ Six for each console:
 |---|---|
 | SALEM (Nintendo style) | Shadow & Chris Race to the Castle, Salem Run, Crypt of Ash, Rune Fall, Haunted Ladders, Broom Rally |
 | POCKET SALEM (Game Boy style) | Moon Leap, Midnight Crossing, Crate Keeper, Pumpkin Catch, Salem Serpent, Bat Cave |
+| SUPER SALEM (Super Nintendo style) | Salem Kart, Sky Castles, Potion Swap, Moon Duel, Ghost Bomber, Tower Guard |
+| BLAZE 16 (Sega style) | Shadow Dash, Grave Brawl, Night Wing, Cart Chase, Pumpkin Patrol, Frost Run |
 | OMEGA (Atari style) | Witch Hunt 1692, Raven Raid, Bell & Candle, Glass Breaker, Broom Duel (1 or 2 players), Comet Storm |
 
 Consoles are listed in `CONSOLES` in `games/index.js`; a game's `era` is its console's id. Pocket games are drawn in greys and `kit.js` turns them into four greens; while one runs, `body.handheld` swaps the TV and controller for the handheld.

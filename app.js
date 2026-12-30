@@ -89,6 +89,8 @@ function playerStats() {
       { name: 'Joystick',     how: 'Score in every Atari style game',    won: allOf('atari') },
       { name: 'Control Pad',  how: 'Score in every Nintendo style game', won: allOf('nintendo') },
       { name: 'Pocket Pro',   how: 'Score in every Game Boy style game', won: allOf('gameboy') },
+      { name: 'Super Star',   how: 'Score in every Super Nintendo style game', won: allOf('snes') },
+      { name: 'Blazing Fast', how: 'Score in every Sega style game', won: allOf('sega') },
       { name: 'Rune Keeper',  how: 'Score 5000 in Witch Hunt 1692', won: Number(scores.witchHunt) >= 5000 },
       { name: 'High Roller',  how: '50,000 points in total',        won: total >= 50000 },
     ],
@@ -283,6 +285,23 @@ const SETUP = `
         <path d="M212 62h144v4H212z" fill="#6d6a64"/>
         <path class="sc-wire" d="M320 58c0 28-36 20-36 50V400"/>
       </g></g>
+      <g class="sc sc--snes">
+        ${cartSvg(60, '#9a98a8')}
+        <path d="M14 34q0-8 8-8h126q8 0 8 8v10H14z" fill="#d6d4de"/><path d="M22 26h126" stroke="#f4f3f8" stroke-width="2"/>
+        <rect x="52" y="28" width="66" height="6" rx="2" fill="#55526a"/><rect x="26" y="33" width="18" height="7" rx="2" fill="#7a5ac0"/><rect x="126" y="33" width="18" height="7" rx="2" fill="#7a5ac0"/>
+        <path d="M14 44h142l-4 18H18z" fill="#b4b1c0"/><path d="M14 44h142v3H14z" fill="#8a87a0"/>
+        <text x="85" y="58" text-anchor="middle" fill="#5a3aa0">SUPER</text><circle class="sc-led" cx="28" cy="54" r="2.5"/>
+        <rect x="116" y="51" width="13" height="8" rx="2" fill="#3a3848"/><rect x="133" y="51" width="13" height="8" rx="2" fill="#3a3848"/><path d="M22 62h126v4H22z" fill="#6d6a7c"/>
+        <path class="sc-wire" d="M122 58c0 28-37 20-37 50V400"/>
+      </g>
+      <g class="sc sc--sega">
+        ${cartSvg(60, '#1c1c22')}
+        <path d="M10 42q2-14 16-14h118q14 0 16 14l2 20H8z" fill="#1a1a1f"/><path d="M26 28h118" stroke="#44444e" stroke-width="2"/>
+        <ellipse cx="85" cy="40" rx="42" ry="10" fill="#0c0c10" stroke="#55555f"/><rect x="56" y="31" width="58" height="5" rx="1" fill="#000"/>
+        <path d="M8 50h154v3H8z" fill="#c81e1e"/><text x="85" y="60" text-anchor="middle" fill="#e8e8f0" style="font-size:6px">BLAZE 16</text>
+        <circle class="sc-led" cx="24" cy="41" r="2.5"/><rect x="30" y="38" width="10" height="6" rx="1" fill="#3a78d0"/>${ribs(130, 36, 6, 4, 9, '#44444e')}
+        <path d="M14 62h142v4H14z" fill="#0c0c10"/><path class="sc-wire" d="M100 62c0 22-15 20-15 46V400"/>
+      </g>
       <g class="sc sc--gameboy">
         <path d="M44 62h84l6 6H38z" fill="#3a3a42"/>
         <g class="sc-cart">
@@ -298,6 +317,7 @@ const SETUP = `
 
 /** Put a game's cartridge into its console and switch that console on. */
 function insertCart(def) {
+  document.body.dataset.era = def.era; // the controller takes the console's colours
   const stand = document.querySelector('.stand');
   const art = document.createElement('canvas');
   art.width = 256; art.height = 192;

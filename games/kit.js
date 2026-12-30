@@ -84,6 +84,18 @@ export function glow(ctx, x, y, r, rgb, a) {
   ctx.fillRect(x - r, y - r, r * 2, r * 2);
 }
 
+/** 16-bit sky: bands of colour from one to the other. */
+export function sky(ctx, top, bottom, y0 = 0, y1 = H, bands = 14) {
+  const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), a = rgb(top), b = rgb(bottom), h = (y1 - y0) / bands;
+  for (let i = 0; i < bands; i++) box(ctx, 0, y0 + i * h, W, Math.ceil(h) + 1, `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * i / (bands - 1)))})`);
+}
+
+/** A sprite with a thin outline, so it stands out from a busy background. */
+export function edged(ctx, rows, x, y, { scale = 2, flip = false, tint = '', edge = '#0a0614' } = {}) {
+  for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) sprite(ctx, rows, x + a, y + b, { scale, flip, tint: edge });
+  sprite(ctx, rows, x, y, { scale, flip, tint });
+}
+
 export function stars(ctx, t = 0) {
   box(ctx, 0, 0, W, H, C.bg);
   for (let i = 0; i < 50; i++) {
@@ -116,7 +128,7 @@ export function drawCover(ctx, def, t = 0) {
   }
   const shown = lines.filter(Boolean).slice(0, 3);
   shown.forEach((l, i) => {
-    if (def.era === 'gameboy') for (const [a, b] of [[-2, 0], [2, 0], [0, -2], [0, 2], [2, 2], [-2, 2], [2, -2], [-2, -2]]) text(ctx, l, W / 2 + a, 20 + i * 20 + b, '#000', 'center', 16);
+    if (def.era !== 'nintendo' && def.era !== 'atari') for (const [a, b] of [[-2, 0], [2, 0], [0, -2], [0, 2], [2, 2], [-2, 2], [2, -2], [-2, -2]]) text(ctx, l, W / 2 + a, 20 + i * 20 + b, '#000', 'center', 16);
     else text(ctx, l, W / 2 + 2, 22 + i * 20, C.purple, 'center', 16);
     text(ctx, l, W / 2, 20 + i * 20, C.white, 'center', 16);
   });

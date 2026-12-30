@@ -176,7 +176,7 @@ body:has(.tv-deck) { background: var(--room-wall) fixed; }
 .stand-carts { flex: 1; min-width: 0; height: 44px; background: repeating-linear-gradient(90deg, #2b2b30 0 9px, #000 9px 10px, #77777f 10px 19px, #000 19px 20px, #3c2415 20px 29px, #000 29px 30px); -webkit-mask: linear-gradient(#000 0 0); }
 .sc { display: none; }
 .sc-led { fill: #ff3b30; filter: drop-shadow(0 0 3px #ff3b30); }
-.stand[data-on="atari"] .sc--atari, .stand[data-on="nintendo"] .sc--nintendo, .stand[data-on="gameboy"] .sc--gameboy { display: block; }
+.stand[data-on="atari"] .sc--atari, .stand[data-on="nintendo"] .sc--nintendo, .stand[data-on="gameboy"] .sc--gameboy, .stand[data-on="snes"] .sc--snes, .stand[data-on="sega"] .sc--sega { display: block; }
 .stand:not([data-on=""]) .sc-cart { animation: cart-in .28s steps(5); }
 .sc-wire { display: none; fill: none; stroke: #08080a; stroke-width: 4; }
 @keyframes cart-in { from { transform: translateY(-26px); } }
@@ -311,6 +311,10 @@ body:has(.tv-deck) { background: var(--room-wall) fixed; }
 .dpad::before { content: ''; grid-area: 2 / 2; background: radial-gradient(circle, #1a1a1f 45%, #2b2b31 48%); }
 .ab { display: flex; gap: 12px; }
 .ab button { width: 64px; height: 64px; border-radius: 50%; font: 400 0.95rem/1 var(--font-pixel); color: #fff; background: radial-gradient(circle at 38% 32%, #ff6a5e, #c81e1e 62%); box-shadow: 0 0 0 5px #c9c6c0, 0 5px 0 5px #000; }
+[data-era="snes"] .ab button { background: radial-gradient(circle at 38% 32%, #a98af0, #5a3aa0 62%); box-shadow: 0 0 0 5px #d6d4de, 0 5px 0 5px #000; }
+[data-era="snes"] .ss button { color: #b9a4f5; }
+[data-era="sega"] .ab button { background: radial-gradient(circle at 38% 32%, #55555f, #1c1c22 62%); box-shadow: 0 0 0 5px #c81e1e, 0 5px 0 5px #000; }
+[data-era="sega"] .ss button::after { box-shadow: 0 0 0 3px #c81e1e, 0 3px 0 3px #000; }
 .touch-pad .down { filter: brightness(1.5); }
 .ab .down { transform: translateY(3px); }
 
