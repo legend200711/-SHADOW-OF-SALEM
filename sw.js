@@ -31,6 +31,7 @@ const APP_SHELL = [
   'console.js',
   'games/bell-candle.js',
   'games/broom-duel.js',
+  'games/castle-race.js',
   'games/crypt-of-ash.js',
   'games/glass-breaker.js',
   'games/index.js',

@@ -6,7 +6,7 @@ A **retro gaming website**. Original games in the style of the Atari and Nintend
 
 | Atari style | Nintendo style |
 |---|---|
-| Witch Hunt 1692, Raven Raid, Bell & Candle, Glass Breaker, Broom Duel (1 or 2 players) | Salem Run, Crypt of Ash, Rune Fall |
+| Witch Hunt 1692, Raven Raid, Bell & Candle, Glass Breaker, Broom Duel (1 or 2 players) | Shadow & Chris Race to the Castle, Salem Run, Crypt of Ash, Rune Fall |
 
 ### Adding a game
 

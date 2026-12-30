@@ -61,8 +61,8 @@
       ]
     },
     {
-      "name": "Witch Hunt 1692",
-      "url": "./index.html#/play/witchHunt",
+      "name": "Race to the Castle",
+      "url": "./index.html#/play/castleRace",
       "icons": [
         {
           "src": "icons/icon-192.png",

@@ -208,7 +208,7 @@ export function mountGame(canvas, def, { best = 0, onGameOver } = {}) {
       if (btn === 'a') screen = 'play';
       if (btn === 'b') quit();
     } else if (screen === 'modes') {
-      if (btn === 'up' || btn === 'down') { mode = (mode + 1) % def.modes.length; sfx('move'); }
+      if (btn === 'up' || btn === 'down') { mode = (mode + (btn === 'up' ? def.modes.length - 1 : 1)) % def.modes.length; sfx('move'); }
       if (btn === 'a') begin();
       if (btn === 'b') quit();
     } else if (screen === 'over') {
@@ -222,7 +222,7 @@ export function mountGame(canvas, def, { best = 0, onGameOver } = {}) {
   function start() {
     if (screen === 'title') {
       Input.capture(onButton);
-      if (def.modes) { screen = 'modes'; sfx('select'); } else begin();
+      if (def.modes) { mode = Math.min(mode, def.modes.length - 1); screen = 'modes'; sfx('select'); } else begin();
     } else if (screen === 'pause') screen = 'play';
     else if (screen === 'over' && t > 0.8) begin();
   }
