@@ -89,6 +89,7 @@ function playerStats() {
       { name: 'Joystick',     how: 'Score in every Atari style game',    won: allOf('atari') },
       { name: 'Control Pad',  how: 'Score in every Nintendo style game', won: allOf('nintendo') },
       { name: 'Pocket Pro',   how: 'Score in every Game Boy style game', won: allOf('gameboy') },
+      { name: 'Full Color',   how: 'Score in every Game Boy Color style game', won: allOf('gbcolor') },
       { name: 'Super Star',   how: 'Score in every Super Nintendo style game', won: allOf('snes') },
       { name: 'Blazing Fast', how: 'Score in every Sega style game', won: allOf('sega') },
       { name: 'Rune Keeper',  how: 'Score 5000 in Witch Hunt 1692', won: Number(scores.witchHunt) >= 5000 },
@@ -311,6 +312,15 @@ const SETUP = `
           <path d="M78 60l5-2M86 60l5-2" stroke="#77757a" stroke-width="2"/><circle class="sc-led" cx="67" cy="21" r="1.5"/>
         </g>
       </g>
+      <g class="sc sc--gbcolor">
+        <path d="M44 62h84l6 6H38z" fill="#3a3a42"/>
+        <g class="sc-cart">
+          <path d="M60 4q0-4 4-4h44q4 0 4 4v52q0 10-10 10H64q-4 0-4-4z" fill="#1fa8a0"/><path d="M60 5h52" stroke="#15807a"/>
+          <path d="M64 8h44v26q0 4-4 4H64z" fill="#55556a"/><image x="70" y="10" width="33" height="25"/>
+          <path d="M70 43h4v4h4v4h-4v4h-4v-4h-4v-4h4z" fill="#1c1c20"/><circle cx="104" cy="45" r="4" fill="#ffd23f"/><circle cx="94" cy="49" r="4" fill="#ffd23f"/>
+          <path d="M78 60l5-2M86 60l5-2" stroke="#0f5f5a" stroke-width="2"/><circle class="sc-led" cx="67" cy="21" r="1.5"/>
+        </g>
+      </g>
     </svg>
     <span class="stand-carts"></span>
   </div>`;
@@ -385,7 +395,7 @@ const Pages = {
       ctx.textAlign = 'center'; ctx.font = '8px "Press Start 2P", monospace';
       if (still || !document.body.classList.contains('fx-flicker') || Math.floor(now / 600) % 2) {
         const pocket = def.era === 'gameboy';
-        if (pocket) { ctx.fillStyle = '#142616'; ctx.fillRect(76, 172, 104, 16); }
+        if (pocket || def.era === 'gbcolor') { ctx.fillStyle = pocket ? '#142616' : '#000'; ctx.fillRect(76, 172, 104, 16); }
         ctx.fillStyle = pocket ? '#bacc70' : '#39ff14';
         ctx.fillText('PRESS START', 128, 176);
       }
@@ -396,7 +406,7 @@ const Pages = {
   },
 
   play(el, { id, go }) {
-    const def = getDef(id);
+    const def = getDef(id), shell = CONSOLES.find(c => c.id === def.era);
     el.innerHTML = `
       <div class="arcade-layout">
         <div>
@@ -405,7 +415,7 @@ const Pages = {
             <div class="setup"><div class="crt">
               <div class="crt-screen"><canvas id="game-canvas" aria-label="${esc(def.title)} game screen"></canvas></div>
               <div class="crt-panel">
-                <span class="crt-brand">Ω ${def.era === 'gameboy' ? 'POCKET SALEM' : 'OMEGA CONSOLE'}</span>
+                <span class="crt-brand">Ω ${shell.handheld ? shell.name : 'OMEGA CONSOLE'}</span>
                 <span class="crt-speaker" aria-hidden="true"></span>
                 <button class="crt-knob tv-exit" id="tv-exit">EXIT</button>
                 <span class="crt-dials" aria-hidden="true"><i></i><i></i></span>
@@ -437,7 +447,7 @@ const Pages = {
     const openTv = () => {
       if (isOn()) return;
       document.body.classList.add('tv-on');
-      document.body.classList.toggle('handheld', def.era === 'gameboy'); // the TV becomes the handheld
+      document.body.classList.toggle('handheld', !!shell.handheld); // the TV becomes the handheld
       document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })
         .then(() => { if (!isOn()) document.exitFullscreen(); }).catch(() => {});
     };
