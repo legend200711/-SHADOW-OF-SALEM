@@ -148,9 +148,40 @@ body.fx-scanlines::after {
 
 
 
+/* The room: night-time wallpaper and a wooden floor */
+:root {
+  --room-wall: radial-gradient(ellipse at 50% 30%, rgba(120,90,255,.3), transparent 60%), linear-gradient(transparent 74%, #0a0503 74% 74.6%, #3b2010 74.6%, #1a0d06), repeating-linear-gradient(90deg, #1a1236 0 22px, #150e2d 22px 44px);
+}
+body:has(.tv-deck) { background: var(--room-wall) fixed; }
+
 /* ─── Home: the CRT ──────────────────────────────────────── */
+.tv-deck .setup { max-width: calc((100vh - 330px) * 4 / 3); }
 .tv-deck { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-lg); padding-top: var(--space-lg); }
-.crt { background: linear-gradient(160deg, #1d1d3a, #0c0c1b); border-radius: 14px; box-shadow: var(--bevel), 0 14px 40px rgba(0,0,0,.6); padding: 18px 18px 0; }
+/* A wooden set with a dark plastic front */
+.crt {
+  position: relative; border-radius: 12px; padding: 18px 18px 0;
+  background: linear-gradient(170deg, #35353d, #17171b) padding-box, repeating-linear-gradient(3deg, #7d4826 0 5px, #6a3a1c 5px 7px, #8a522c 7px 13px, #5f3318 13px 14px) border-box;
+  border: 9px solid transparent; box-shadow: inset 0 0 0 2px #0b0b0d, 0 10px 26px rgba(0,0,0,.6);
+}
+.setup { width: 100%; margin: 0 auto; }
+
+/* ─── TV stand and consoles ──────────────────────────────── */
+.stand {
+  position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 14px; margin: 0 -2%; padding: 13px 14px 8px;
+  background: linear-gradient(#120a06, #1f120a); border: solid #6a3a1c; border-width: 9px 9px 8px; border-image: repeating-linear-gradient(2deg, #7d4826 0 5px, #6a3a1c 5px 7px, #8a522c 7px 12px) 9;
+  box-shadow: inset 0 12px 14px #000, 0 16px 24px rgba(0,0,0,.6);
+}
+.consoles { display: block; width: 100%; max-width: 400px; height: auto; overflow: visible; }
+.consoles text { font: 400 8px var(--font-pixel); }
+.stand-carts { flex: 1; min-width: 0; height: 44px; background: repeating-linear-gradient(90deg, #2b2b30 0 9px, #000 9px 10px, #77777f 10px 19px, #000 19px 20px, #3c2415 20px 29px, #000 29px 30px); -webkit-mask: linear-gradient(#000 0 0); }
+.sc { opacity: .8; transition: opacity .2s; }
+.sc-cart { visibility: hidden; }
+.sc-led { fill: #3a0d0d; }
+.stand[data-on="atari"] .sc--atari, .stand[data-on="nintendo"] .sc--nintendo { opacity: 1; }
+.stand[data-on="atari"] .sc--atari .sc-cart, .stand[data-on="nintendo"] .sc--nintendo .sc-cart { visibility: visible; animation: cart-in .28s steps(5); }
+.stand[data-on="atari"] .sc--atari .sc-led, .stand[data-on="nintendo"] .sc--nintendo .sc-led { fill: #ff3b30; filter: drop-shadow(0 0 3px #ff3b30); }
+.sc-wire { display: none; fill: none; stroke: #08080a; stroke-width: 4; }
+@keyframes cart-in { from { transform: translateY(-26px); } }
 .crt-screen { display: block; width: 100%; background: #000; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 5px #000, 0 0 34px rgba(0,200,255,.2); }
 .crt-screen canvas { display: block; width: 100%; max-width: calc(66vh * 4 / 3); margin: 0 auto; aspect-ratio: 4 / 3; }
 .crt-panel { display: flex; align-items: center; gap: 10px; padding: 14px 4px; }
@@ -172,7 +203,7 @@ body.fx-scanlines::after {
 /* ─── Playing ────────────────────────────────────────────── */
 .arcade-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-lg); align-items: start; padding-top: var(--space-lg); }
 .play-title { font: 400 clamp(0.75rem, 2.4vw, 1.1rem)/1.5 var(--font-pixel); text-align: center; margin-bottom: 14px; color: var(--neon-gold); text-shadow: 2px 2px 0 var(--danger); }
-.play-tv .crt { position: relative; max-width: calc(76vh * 4 / 3); margin: 0 auto; }
+.play-tv .setup { max-width: calc(66vh * 4 / 3); }
 .play-tv .crt-screen { position: relative; padding: 2.5% 3%; border-radius: 7% / 9%; }
 .play-tv .crt-screen canvas { max-width: none; cursor: pointer; touch-action: none; }
 .play-tv .crt-screen::after { /* curved glass */
@@ -261,13 +292,16 @@ body.fx-scanlines::after {
   body.fx-flicker .startup-ready .startup-status { animation: blink 1.2s steps(1) infinite; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .startup-logo { animation: none; }
+  .startup-logo, .stand .sc-cart { animation: none !important; }
 }
 
 /* ─── Smaller screens, handheld pad ──────────────────────── */
 .touch-pad { display: none; user-select: none; -webkit-user-select: none; touch-action: none; }
 .touch-pad button { touch-action: none; -webkit-tap-highlight-color: transparent; }
-.touch-brand { font: 700 0.6rem/1 var(--font-brand); letter-spacing: .1em; color: #ff5a5a; }
+/* SELECT and START: tall touch areas around thin rubber buttons */
+.ss { display: flex; gap: 2px; }
+.ss button { width: 48px; height: 88px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; font: 700 9px/1 var(--font-ui); color: #ff5a5a; }
+.ss button::after { content: ''; width: 36px; height: 13px; border-radius: 7px; background: #3a3a42; box-shadow: 0 0 0 3px #c9c6c0, 0 3px 0 3px #000; }
 .dpad { --d: 46px; display: grid; grid-template: repeat(3, var(--d)) / repeat(3, var(--d)); touch-action: none; filter: drop-shadow(0 3px 0 #000); }
 .dpad button { background: #2b2b31; color: #8d8d98; font-size: 0.85rem; pointer-events: none; }
 .dpad [data-btn="up"]    { grid-area: 1 / 2; border-radius: 5px 5px 0 0; }
@@ -290,16 +324,17 @@ body.fx-scanlines.tv-on .play-tv .crt-screen::after {
 .tv-on .play-tv {
   position: fixed; inset: 0; z-index: 600; display: grid; place-items: center;
   padding: calc(44px + var(--safe-top)) 0 calc(var(--ctl) + 14px + var(--safe-bottom));
-  background: radial-gradient(ellipse at 50% 35%, #23184a, #07060f 75%);
+  background: var(--room-wall);
 }
-.tv-on .play-tv .crt { --h: 100vh; max-width: none; width: min(100vw - 20px, (var(--h) - var(--ctl) - 160px - var(--safe-top) - var(--safe-bottom)) * 4 / 3); }
-@supports (height: 100dvh) { .tv-on .play-tv .crt { --h: 100dvh; } }
+.tv-on .play-tv .setup { --h: 100vh; max-width: none; width: min(100vw - 28px, (var(--h) - var(--ctl) - 280px - var(--safe-top) - var(--safe-bottom)) * 4 / 3); }
+@supports (height: 100dvh) { .tv-on .play-tv .setup { --h: 100dvh; } }
 .tv-on .play-tv .crt::before { /* aerial */
   content: ''; position: absolute; bottom: 100%; left: 50%; width: 130px; height: 38px; transform: translateX(-50%);
   background: linear-gradient(to top left, transparent 48.5%, #9a9ac0 48.5% 51.5%, transparent 51.5%) right / 50% 100% no-repeat,
               linear-gradient(to top right, transparent 48.5%, #9a9ac0 48.5% 51.5%, transparent 51.5%) left / 50% 100% no-repeat;
 }
 .tv-on .tv-exit { display: block; }
+.tv-on [data-on="atari"] .sc-wire--atari, .tv-on [data-on="nintendo"] .sc-wire--nintendo { display: block; }
 .tv-on .touch-pad { z-index: 610; }
 body.tv-on:not(.pad-hidden) .touch-pad {
   position: fixed; left: 50%; right: auto; bottom: calc(10px + var(--safe-bottom)); transform: translateX(-50%);
@@ -308,28 +343,47 @@ body.tv-on:not(.pad-hidden) .touch-pad {
   background: linear-gradient(#17171b, #17171b) center / calc(100% - 20px) calc(100% - 24px) no-repeat, linear-gradient(#dcd9d2, #aeaba4);
   border: 0; border-radius: 10px; box-shadow: 0 6px 0 #6d6a64, 0 14px 30px #000;
 }
+@media (max-width: 700px) and (orientation: portrait) { /* phone: only the console in use, close up */
+  body.tv-on:not(.pad-hidden) .touch-pad { padding: 0 20px 0 15px; background-size: calc(100% - 12px) calc(100% - 20px), auto; }
+  .tv-on .stand { justify-content: flex-start; }
+  .tv-on .consoles { flex: none; width: 190%; max-width: none; }
+  .tv-on [data-on="atari"] .consoles { transform: translateX(3.5%); }
+  .tv-on [data-on="nintendo"] .consoles { transform: translateX(-50%); }
+  .tv-on [data-on="atari"] .sc--nintendo, .tv-on [data-on="nintendo"] .sc--atari { display: none; }
+}
 @media (orientation: landscape) { /* wide screens: half the controller on each side of the TV */
-  body.tv-on { --ctl: 0px; --side: 196px; --chrome: 128px; }
+  body.tv-on { --ctl: 0px; --side: 200px; --chrome: 250px; }
   body.tv-on.pad-hidden { --side: 10px; }
   .tv-on .play-tv { padding: calc(34px + var(--safe-top)) 0 var(--safe-bottom); }
-  .tv-on .play-tv .crt { width: min(100vw - 2 * var(--side) - var(--safe-left) - var(--safe-right), (var(--h) - var(--chrome)) * 4 / 3); }
+  .tv-on .play-tv .setup { width: min(100vw - 2 * var(--side) - var(--safe-left) - var(--safe-right), (var(--h) - var(--chrome)) * 4 / 3); }
   body.tv-on:not(.pad-hidden) .touch-pad {
     inset: 0; width: auto; height: auto; transform: none; background: none; box-shadow: none; pointer-events: none;
-    padding: 0 calc(28px + var(--safe-right)) 0 calc(28px + var(--safe-left));
+    padding: 0 calc(28px + var(--safe-right)) 56px calc(28px + var(--safe-left));
   }
-  .tv-on .dpad, .tv-on .ab { pointer-events: auto; background: #17171b; border-radius: 2px; filter: none; box-shadow: 0 0 0 10px #17171b, 0 0 0 18px #c9c6c0, 0 6px 0 18px #6d6a64; }
+  .tv-on .dpad, .tv-on .ab { position: relative; z-index: 0; pointer-events: auto; filter: none; }
+  .tv-on .dpad::after, .tv-on .ab::after {
+    content: ''; position: absolute; inset: 0 0 -56px; z-index: -1; pointer-events: none;
+    background: #17171b; border-radius: 2px; box-shadow: 0 0 0 10px #17171b, 0 0 0 18px #c9c6c0, 0 6px 0 18px #6d6a64;
+  }
   .tv-on .dpad { --d: 46px; }
   .tv-on .ab { gap: 14px; padding: 37px 0; }
   .tv-on .ab button { width: 62px; height: 62px; }
-  .tv-on .touch-brand { display: none; }
+  .tv-on .ss button { position: absolute; top: calc(50% + 45px); z-index: 1; width: 76px; height: 54px; pointer-events: auto; font-size: 11px; }
+  .tv-on .ss [data-btn="select"] { left: calc(59px + var(--safe-left)); }
+  .tv-on .ss [data-btn="start"] { right: calc(59px + var(--safe-right)); }
+  .tv-on .sc-wire { display: none !important; }
 }
 @media (orientation: landscape) and (max-height: 520px) { /* phone on its side */
-  body.tv-on { --side: 170px; --chrome: 62px; }
+  body.tv-on { --side: 170px; --chrome: 76px; }
+  .tv-on .stand { display: none; }
   .tv-on .play-tv { padding-top: var(--safe-top); }
-  .tv-on .play-tv .crt { padding: 8px 10px 0; }
+  .tv-on .play-tv .crt { padding: 6px 8px 0; border-width: 5px; }
   .tv-on .play-tv .crt::before { display: none; }
   .tv-on .crt-panel { padding: 6px 4px; }
   .tv-on .dpad { --d: 40px; }
+  .tv-on .ss button { top: calc(50% + 36px); }
+  .tv-on .ss [data-btn="select"] { left: calc(50px + var(--safe-left)); }
+  .tv-on .ss [data-btn="start"] { right: calc(50px + var(--safe-right)); }
   .tv-on .ab { gap: 10px; padding: 32px 0; }
   .tv-on .ab button { width: 55px; height: 55px; box-shadow: 0 0 0 3px #c9c6c0, 0 4px 0 3px #000; }
 }
@@ -348,12 +402,16 @@ body.tv-on:not(.pad-hidden) .touch-pad {
   .tv-deck, .arcade-layout { padding-top: 14px; gap: 18px; }
   /* TV, list and controller always fit on one screen */
   .tv-deck { --room: calc(100vh - var(--mobile-header) - var(--pad-height) - 40px); display: flex; flex-direction: column; height: max(330px, var(--room)); padding-bottom: 12px; }
-  .tv-deck .crt { align-self: center; width: min(100%, (max(330px, var(--room)) - 260px) * 4 / 3); min-width: 230px; }
+  .tv-deck .setup { align-self: center; max-width: none; width: min(96%, (max(330px, var(--room)) - 285px) * 4 / 3); min-width: 230px; }
+  .tv-deck .pixel-title { position: absolute; clip-path: inset(50%); }
+  .crt { border-width: 6px; }
+  .stand { padding: 9px 8px 4px; border-width: 6px; }
+  .stand-carts { display: none; }
   .tv-deck .game-select { flex: 1; min-height: 0; }
   .tv-deck .select-list { min-height: 0; max-height: none; flex: 1 1 0; }
   .omega-main:has(.tv-deck) { padding-bottom: var(--pad-height); }
   .mobile-nav-drawer, .mobile-nav-overlay { bottom: var(--pad-height); }
-  .crt { padding: 10px 10px 0; }
+  .crt { padding: 8px 8px 0; }
   .crt-brand { display: none; }
   .play-deck { gap: 14px; font-size: 0.78rem; }
   .crt-screen canvas { max-width: none; }
@@ -367,12 +425,21 @@ body.tv-on:not(.pad-hidden) .touch-pad {
   }
   body:has(.modal-container:not(.hidden)) .touch-pad { z-index: calc(var(--z-modal) + 2); }
   body:not(.pad-hidden) .modal-container { top: calc(50% - var(--pad-height) / 2); }
-  .dpad { --d: 43px; }
-  .touch-brand { font-size: 0.5rem; }
-  body.tv-on .touch-brand { display: none; }
+  .dpad { --d: 39px; }
+  .ab { gap: 13px; }
+  .ab button { width: 52px; height: 52px; box-shadow: 0 0 0 4px #c9c6c0, 0 4px 0 4px #000; }
+  .ss button { width: 43px; }
+  .ss button::after { width: 32px; }
+}
+@media (max-width: 700px) and (max-height: 640px) {
+  .tv-deck .stand { display: none; }
 }
 @media (max-width: 380px) {
-  .ab button { width: 58px; height: 58px; }
+  .ab { gap: 11px; }
+  .ab button { width: 48px; height: 48px; }
+  .dpad { --d: 37px; }
+  .ss button { width: 37px; font-size: 8px; }
+  .ss button::after { width: 27px; }
 }
 /* Make room when the phone keyboard is open */
 @media (max-width: 700px) and (max-height: 430px) {
@@ -381,4 +448,12 @@ body.tv-on:not(.pad-hidden) .touch-pad {
 }
 @supports (height: 100dvh) {
   @media (max-width: 700px) { .tv-deck { --room: calc(100dvh - var(--mobile-header) - var(--pad-height) - 40px); } }
+}
+/* Phone on its side: the menu's TV and list next to each other */
+@media (orientation: landscape) and (max-height: 520px) {
+  .tv-deck { display: grid; grid-template-columns: auto minmax(0, 1fr); height: auto; padding: 12px 0 0; }
+  .tv-deck .setup { width: calc((100vh - 200px) * 4 / 3); min-width: 230px; max-width: none; }
+  .tv-deck .stand, .tv-deck .crt-brand { display: none; }
+  .tv-deck .select-list { max-height: none; flex: 1 1 0; }
+  .crt { border-width: 6px; padding: 8px 8px 0; }
 }

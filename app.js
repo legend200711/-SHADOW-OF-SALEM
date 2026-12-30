@@ -244,6 +244,60 @@ function esc(str) {
   return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
+// ─── The gaming setup ─────────────────────────────────────────
+// A TV stand with two consoles of our own design. The chosen game's
+// cartridge sits in the one that matches its style.
+
+const ribs = (x, y, n, step, h, color) => Array.from({ length: n }, (_, i) => `<rect x="${x + i * step}" y="${y}" width="2" height="${h}" fill="${color}"/>`).join('');
+
+const cartSvg = (x, shell) => `<g class="sc-cart"><path d="M${x} 34V6q0-3 3-3h44q3 0 3 3v28z" fill="${shell}"/>${ribs(x + 15, 5, 5, 4, 4, '#0006')}<image x="${x + 5}" y="11" width="40" height="23" preserveAspectRatio="xMidYMid slice"/></g>`;
+
+const SETUP = `
+  <div class="stand" aria-hidden="true">
+    <span class="stand-carts"></span>
+    <svg class="consoles" viewBox="0 0 372 70">
+      <g class="sc sc--atari">
+        ${cartSvg(60, '#2b2b30')}
+        <path d="M10 40L22 25H148L160 40z" fill="#26262b"/>${ribs(24, 27, 8, 4, 12, '#0e0e11')}${ribs(116, 27, 8, 4, 12, '#0e0e11')}
+        <rect x="56" y="30" width="58" height="5" rx="1" fill="#050506"/>
+        <rect x="8" y="40" width="154" height="22" rx="2" fill="#7a4322"/>
+        <path d="M8 45q40-4 77 0t77-1M8 51q50 4 90-1t64 2M8 57q30-3 80 0t74-1" stroke="#55290f" fill="none"/>
+        <rect x="8" y="40" width="154" height="3" fill="#0e0e11"/>
+        ${[26, 40, 122, 136].map(x => `<rect x="${x}" y="46" width="6" height="11" rx="1" fill="#1a1a1e"/><rect x="${x + 1}" y="47" width="4" height="5" fill="#c9c9d2"/>`).join('')}
+        <text x="85" y="55" text-anchor="middle" fill="#f0c98a">Ω OMEGA</text>
+        <circle class="sc-led" cx="152" cy="51" r="2.5"/>
+        <path d="M14 62h142v4H14z" fill="#0e0e11"/>
+      </g>
+      <g class="sc sc--nintendo">
+        ${cartSvg(262, '#77777f')}
+        <path d="M206 26h156v18H206z" fill="#dedbd4"/><path d="M206 26h156v3H206z" fill="#f4f2ec"/>
+        <rect x="256" y="27" width="62" height="5" rx="1" fill="#3a3a40"/>
+        ${ribs(212, 32, 9, 4, 9, '#b5b2ab')}${ribs(326, 32, 8, 4, 9, '#b5b2ab')}
+        <path d="M206 44h156l-4 18H210z" fill="#aaa7a0"/><path d="M206 44h156v4H206z" fill="#1c1c20"/>
+        <rect x="222" y="51" width="16" height="7" rx="1" fill="#d8d5ce"/><rect x="242" y="51" width="16" height="7" rx="1" fill="#d8d5ce"/>
+        <circle class="sc-led" cx="216" cy="54.5" r="2.5"/>
+        <text x="284" y="58" text-anchor="middle" fill="#c81e1e">SALEM</text>
+        <rect x="314" y="50" width="12" height="9" rx="1" fill="#1c1c20"/><rect x="332" y="50" width="12" height="9" rx="1" fill="#1c1c20"/>
+        <path d="M212 62h144v4H212z" fill="#6d6a64"/>
+      </g>
+      <path class="sc-wire sc-wire--atari" d="M100 64c0 20-15 18-15 44V400"/>
+      <path class="sc-wire sc-wire--nintendo" d="M320 58c0 28-36 20-36 50V400"/>
+    </svg>
+    <span class="stand-carts"></span>
+  </div>`;
+
+/** Put a game's cartridge into its console and switch that console on. */
+function insertCart(def) {
+  const stand = document.querySelector('.stand');
+  const art = document.createElement('canvas');
+  art.width = 256; art.height = 192;
+  drawCover(art.getContext('2d'), def);
+  stand.querySelector(`.sc--${def.era} image`).setAttribute('href', art.toDataURL());
+  stand.dataset.on = '';
+  void stand.offsetWidth; // so the cartridge drops in again for each game
+  stand.dataset.on = def.era;
+}
+
 // ─── Pages ────────────────────────────────────────────────────
 
 const Pages = {
@@ -252,7 +306,7 @@ const Pages = {
   home(el) {
     el.innerHTML = `
       <section class="tv-deck" aria-label="Choose a game">
-        <div class="crt">
+        <div class="setup"><div class="crt">
           <button class="crt-screen" id="tv-screen" aria-label="Start this game"><canvas id="tv-canvas" width="256" height="192"></canvas></button>
           <div class="crt-panel">
             <span class="crt-brand">Ω OMEGA CONSOLE</span>
@@ -261,7 +315,7 @@ const Pages = {
             <button class="btn btn-create btn-sm" id="tv-start">START</button>
             <button class="crt-knob" id="tv-next" aria-label="Next game">▶</button>
           </div>
-        </div>
+        </div>${SETUP}</div>
         <div class="game-select">
           <h1 class="pixel-title">SELECT GAME</h1>
           <div id="tv-list" class="select-list">
@@ -279,7 +333,7 @@ const Pages = {
     setTv(tvGame, true);
     document.activeElement?.blur?.();
     Input.menu = btn => {
-      if (btn === 'a') play();
+      if (btn === 'a' || btn === 'start') play();
       else if (btn === 'b') return false;
       else stepTv(btn === 'up' || btn === 'left' ? -1 : 1);
       return true;
@@ -308,7 +362,7 @@ const Pages = {
         <div>
           <h1 class="play-title">${esc(def.title.toUpperCase())}</h1>
           <div class="play-tv" id="play-tv">
-            <div class="crt">
+            <div class="setup"><div class="crt">
               <div class="crt-screen"><canvas id="game-canvas" aria-label="${esc(def.title)} game screen"></canvas></div>
               <div class="crt-panel">
                 <span class="crt-brand">Ω OMEGA CONSOLE</span>
@@ -316,7 +370,7 @@ const Pages = {
                 <button class="crt-knob tv-exit" id="tv-exit">EXIT</button>
                 <span class="crt-dials" aria-hidden="true"><i></i><i></i></span>
               </div>
-            </div>
+            </div>${SETUP}</div>
           </div>
           <div class="play-deck">
             <button class="btn btn-create" id="game-start">START</button>
@@ -346,31 +400,35 @@ const Pages = {
       document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })
         .then(() => { if (!isOn()) document.exitFullscreen(); }).catch(() => {});
     };
-    const closeTv = () => {
-      if (!isOn()) return;
-      document.body.classList.remove('tv-on');
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-      start.textContent = game.screen === 'pause' ? 'CONTINUE' : 'START';
-      start.focus({ preventScroll: true });
+    // Leaving a game always goes back to the TV where games are chosen
+    let left = false;
+    const exit = () => {
+      if (left) return;
+      left = true;
+      if (go) history.back(); else navigate('home');
     };
     const game = mountGame(document.getElementById('game-canvas'), def, {
-      best: bestOf(id), name: playerName(), onStart: openTv, onQuit: closeTv,
+      best: bestOf(id), name: playerName(), onStart: openTv, onQuit: exit,
       getsOnBoard: score => getsOnBoard(id, score), onScore: (name, score) => addScore(id, name, score),
     });
-    const exit = () => { game.leave(); closeTv(); };
-    // Esc or the phone's back button ends full screen without telling the game
-    const onFull = () => { if (!document.fullscreenElement && isOn()) exit(); };
+    // Esc or the phone's back button ends full screen without telling the game.
+    // Wait a moment: the same press may already be changing the page.
+    const onFull = () => { if (!document.fullscreenElement && isOn()) setTimeout(exit, 100); };
     document.addEventListener('fullscreenchange', onFull);
     document.getElementById('tv-exit').addEventListener('click', exit);
     start.addEventListener('click', () => game.start());
     start.focus({ preventScroll: true }); // Enter starts straight away
     _leavePage = () => {
+      left = true;
       document.removeEventListener('fullscreenchange', onFull);
       game.stop();
-      closeTv();
+      document.body.classList.remove('tv-on');
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     };
+    insertCart(def);
     showBoard(id);
     if (go) game.start(); // chosen on the TV: straight into the game
+    tvGame = id; // the menu opens on this game afterwards
     try { localStorage.setItem('sos-last', id); } catch (_) {}
   },
 
@@ -431,6 +489,7 @@ try { tvGame = getDef(localStorage.getItem('sos-last'))?.id || tvGame; } catch (
 function setTv(id, quiet) {
   tvGame = id;
   if (!quiet) sfx('brick');
+  insertCart(getDef(id));
   const list = document.getElementById('tv-list');
   for (const row of list.children) {
     const on = row.dataset.id === id;

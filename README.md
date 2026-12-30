@@ -32,10 +32,10 @@ Anything else opens Home.
 | | Move | Select / action | Back / pause |
 |---|---|---|---|
 | Keyboard | Arrow keys or WASD | Enter, Space | Esc |
-| Gamepad | D-pad / left stick | A or Start | B |
+| Gamepad | D-pad / left stick | A | B |
 | Phone | On-screen D-pad | A | B |
 
-In two-player Broom Duel, player one uses W/S and player two the arrow keys, or one gamepad each. Starting a game fills the screen with a CRT TV and a controller (arrows, B, A); on wide screens the controller splits to either side. EXIT returns to the page with the game paused. **Options** (top bar) switches scanlines, flicker, sounds and the controller on or off.
+In two-player Broom Duel, player one uses W/S and player two the arrow keys, or one gamepad each. Starting a game fills the screen with a CRT TV and a controller (arrows, SELECT, START, B, A). START plays the chosen game and pauses or resumes it; SELECT moves to the next game; on wide screens the controller splits to either side. EXIT, or B while paused, goes back to the TV to choose another game. The TV stands on a shelf with two consoles of our own design; the chosen game's cartridge goes into the one that matches its `era`. **Options** (top bar) switches scanlines, flicker, sounds and the controller on or off.
 
 ## Scores
 

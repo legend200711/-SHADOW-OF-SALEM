@@ -226,6 +226,9 @@ export function mountGame(canvas, def, { best = 0, name = 'AAA', getsOnBoard, on
   }
 
   function onButton(btn) {
+    // START pauses and carries on; SELECT moves through a list. Games never see them.
+    if (btn === 'start') btn = screen === 'play' ? 'b' : 'a';
+    if (btn === 'select') { if (screen !== 'modes') return; btn = 'down'; }
     if (screen === 'play') {
       if (btn === 'b') screen = 'pause';
       else if (bannerFor <= 0) game.press?.(btn);
@@ -246,20 +249,20 @@ export function mountGame(canvas, def, { best = 0, name = 'AAA', getsOnBoard, on
 
   function quit() { screen = 'title'; Input.release(); onQuit?.(); }
 
-  /** Back to the page: a running game waits, paused, until start() is called. */
-  function leave() {
-    if (screen === 'name') saveName();
-    if (screen === 'play' || screen === 'pause') { screen = 'pause'; Input.release(); }
-    else quit();
-  }
-
   function start() {
     onStart?.();
     if (screen === 'title') {
       Input.capture(onButton);
       if (def.modes) { mode = Math.min(mode, def.modes.length - 1); screen = 'modes'; sfx('select'); } else begin();
-    } else if (screen === 'pause') { Input.capture(onButton); screen = 'play'; }
+    } else if (screen === 'pause') screen = 'play';
     else if (screen === 'over' && t > 0.8) begin();
+  }
+
+  // How to play, shown while paused
+  const helpLines = [''];
+  for (const word of def.help.toUpperCase().split(' ')) {
+    if ((helpLines.at(-1) + ' ' + word).length > 29) helpLines.push(word);
+    else helpLines[helpLines.length - 1] = (helpLines.at(-1) + ' ' + word).trim();
   }
 
   const pad = n => String(Math.max(0, Math.floor(n))).padStart(6, '0');
@@ -303,15 +306,19 @@ export function mountGame(canvas, def, { best = 0, name = 'AAA', getsOnBoard, on
     if (screen === 'pause' || screen === 'over') {
       box(ctx, 0, TOP, W, H - TOP, 'rgba(0,0,8,.78)');
       if (screen === 'pause') {
-        text(ctx, 'PAUSED', W / 2, 80, C.white, 'center');
-        text(ctx, 'A: PLAY  B: QUIT', W / 2, 104, C.blue, 'center');
+        text(ctx, 'PAUSED', W / 2, 32, C.white, 'center');
+        helpLines.forEach((l, i) => text(ctx, l, W / 2, 54 + i * 12, C.gold, 'center'));
+        text(ctx, 'A: PLAY  B: MENU', W / 2, 168, C.blue, 'center');
       } else {
         text(ctx, message || (won ? 'YOU WIN!' : 'GAME OVER'), W / 2, 62, won ? C.green : C.red, 'center');
         if (game.score !== undefined) {
           text(ctx, 'SCORE ' + pad(game.score), W / 2, 86, C.white, 'center');
           text(ctx, 'HI    ' + pad(hi), W / 2, 100, C.blue, 'center');
         }
-        if (t > 0.8) text(ctx, 'PRESS A TO RETRY', W / 2, 130, C.green, 'center');
+        if (t > 0.8) {
+          text(ctx, 'A: PLAY AGAIN', W / 2, 130, C.green, 'center');
+          text(ctx, 'B: MENU', W / 2, 146, C.blue, 'center');
+        }
       }
     }
   }
@@ -360,7 +367,7 @@ export function mountGame(canvas, def, { best = 0, name = 'AAA', getsOnBoard, on
   raf = requestAnimationFrame(frame);
 
   return {
-    start, leave,
+    start,
     get screen() { return screen; },
     get game() { return game; },
     stop() {
