@@ -45,6 +45,12 @@ import ghostHalls       from './ghost-halls.js';
 import moonMarble       from './moon-marble.js';
 import bumperIsland     from './bumper-island.js';
 import pumpkinBowling   from './pumpkin-bowling.js';
+import phantomPatrol    from './phantom-patrol.js';
+import dreamFlyer       from './dream-flyer.js';
+import monsterDance     from './monster-dance.js';
+import pumpkinTanks     from './pumpkin-tanks.js';
+import hauntedHoops     from './haunted-hoops.js';
+import stormRiders      from './storm-riders.js';
 
 // Consoles of our own design; ids are the games' `era`.
 export const CONSOLES = [
@@ -54,6 +60,7 @@ export const CONSOLES = [
   { id: 'snes',     name: 'SUPER SALEM',  style: 'Super Nintendo style' },
   { id: 'n64',      name: 'SALEM 3D',     style: 'Nintendo 64 style' },
   { id: 'sega',     name: 'BLAZE 16',     style: 'Sega style' },
+  { id: 'saturn',   name: 'ECLIPSE 32',   style: 'Sega Saturn style' },
   { id: 'atari',    name: 'OMEGA',        style: 'Atari style' },
 ];
 
@@ -64,5 +71,6 @@ export const GAMES = [
   salemKart, skyCastle, potionSwap, moonDuel, ghostBomber, towerGuard,
   starIslands, broomSquadron, ghostHalls, moonMarble, bumperIsland, pumpkinBowling,
   shadowDash, graveBrawl, nightWing, mineCart, pumpkinPatrol, frostRun,
+  phantomPatrol, dreamFlyer, monsterDance, pumpkinTanks, hauntedHoops, stormRiders,
   witchHunt, ravenRaid, bellCandle, glassBreaker, broomDuel, cometStorm,
 ];

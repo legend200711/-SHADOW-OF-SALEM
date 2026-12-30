@@ -31,6 +31,8 @@ export class Scene {
     const c = this.cam, dx = x - c.x, dy = y - c.y, dz = z - c.z, r = dx * this.cy - dz * this.sy, a = dx * this.sy + dz * this.cy;
     return [r, dy * this.cp + a * this.sp, a * this.cp - dy * this.sp];
   }
+  /** World to game pixels: [x, y, size of 1 unit], or null when it is behind you. */
+  screen(x, y, z) { const [r, u, d] = this.see(x, y, z); return d < NEAR ? null : [W / 2 + r * F / d, CY - u * F / d, F / d]; }
   get horizon() { return CY - F * this.sp / this.cp; }
   add(depth, draw) { this.items.push({ key: this.key ?? depth, depth, draw }); }
   /** Everything added inside stays together, sorted as one thing standing at this point. */
@@ -103,6 +105,11 @@ export class Scene {
   world(top, low, a, b, size = 4) {
     const hz = Math.max(0, Math.min(H, this.horizon)), z0 = Math.floor((this.cam.z - 2) / size); sky(this.ctx, top, low, 0, hz + 1, 10); box(this.ctx, 0, hz, W, H - hz + 1, low);
     this.key = 1e6; for (let i = Math.ceil(this.to * 1.3 / size); i >= 0; i--) { const z = (z0 + i) * size; this.face([[this.cam.x - 70, 0, z], [this.cam.x + 70, 0, z], [this.cam.x + 70, 0, z + size], [this.cam.x - 70, 0, z + size]], (z0 + i) & 1 ? a : b, 1, i); } this.key = null;
+  }
+  /** Sky and a chequered floor all round you, whichever way you look. */
+  floor(top, low, a, b, size = 4) {
+    const hz = Math.max(0, Math.min(H, this.horizon)), n = Math.ceil(this.to / size), x0 = Math.floor(this.cam.x / size), z0 = Math.floor(this.cam.z / size); sky(this.ctx, top, low, 0, hz + 1, 10); box(this.ctx, 0, hz, W, H - hz + 1, low);
+    this.key = 1e6; for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const x = (x0 + i) * size, z = (z0 + j) * size, d = (x + size / 2 - this.cam.x) * this.sy + (z + size / 2 - this.cam.z) * this.cy; if (d < -size || Math.abs((x + size / 2 - this.cam.x) * this.cy - (z + size / 2 - this.cam.z) * this.sy) > d * 0.75 + size * 1.5) continue; this.face([[x, 0, z], [x + size, 0, z], [x + size, 0, z + size], [x, 0, z + size]], (x0 + i + z0 + j) & 1 ? a : b, 1); } this.key = null;
   }
   flush() { this.items.sort((a, b) => b.key - a.key || b.depth - a.depth); for (const i of this.items) i.draw(this.ctx); this.items = []; }
 }

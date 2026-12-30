@@ -7,10 +7,11 @@
      { id, title, era: a console id from index.js, blurb, help,
        modes?: ['1 PLAYER', …], art(ctx, t), create(api, mode) }
    create() returns:
-     { score, lives?, hud?, update(dt), draw(ctx), press?(btn) }
+     { score, lives?, hud?, update(dt), draw(ctx), press?(btn, at) }
+   at is where the screen was tapped, if it was.
 ═══════════════════════════════════════════════════════════ */
 
-import { Input, sfx } from '../console.js';
+import { Input, sfx, note } from '../console.js';
 
 export const W = 256, H = 192, TOP = 16;   // logical pixels; TOP is the score bar
 const FONT = '"Press Start 2P", monospace';
@@ -214,7 +215,7 @@ export function mountGame(canvas, def, { best = 0, name = 'AAA', getsOnBoard, on
   const pointers = new Map(); // finger or mouse positions, in game pixels
 
   const api = {
-    held: Input.held, p1: Input.p1, p2: Input.p2, pointers, sfx,
+    held: Input.held, p1: Input.p1, p2: Input.p2, pointers, sfx, note,
     banner(msg, secs = 1.3) { banner = msg; bannerFor = secs; },
     over(win = false, msg = '') {
       if (screen !== 'play') return;
@@ -298,7 +299,7 @@ export function mountGame(canvas, def, { best = 0, name = 'AAA', getsOnBoard, on
   function draw() {
     if (screen === 'title') {
       drawCover(ctx, def, t);
-      if (pocket || def.era === 'gbcolor' || def.era === 'n64') box(ctx, 64, 154, 128, 34, '#000'); // bright pictures
+      if (pocket || def.era === 'gbcolor' || def.era === 'n64' || def.era === 'saturn') box(ctx, 64, 154, 128, 34, '#000'); // bright pictures
       if (Math.floor(t * 1.6) % 2 === 0) text(ctx, 'PRESS START', W / 2, 160, C.green, 'center');
       text(ctx, 'HI ' + pad(hi), W / 2, 176, pocket ? C.white : C.blue, 'center');
       return;
@@ -375,7 +376,7 @@ export function mountGame(canvas, def, { best = 0, name = 'AAA', getsOnBoard, on
   const move = e => { if (screen === 'play' && (e.pointerType === 'mouse' || pointers.has(e.pointerId))) pointers.set(e.pointerId, toGame(e)); };
   const up   = e => pointers.delete(e.pointerId);
   const click = e => {
-    if (screen === 'play') game.press?.('a');
+    if (screen === 'play') game.press?.('a', toGame(e)); // where the finger was
     else if (screen === 'name') { // tap a letter to change it
       if (t < 0.8) return;
       const { x, y } = toGame(e), i = Math.round((x - 80) / 48);

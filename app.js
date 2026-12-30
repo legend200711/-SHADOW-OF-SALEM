@@ -92,6 +92,7 @@ function playerStats() {
       { name: 'Full Color',   how: 'Score in every Game Boy Color style game', won: allOf('gbcolor') },
       { name: 'Super Star',   how: 'Score in every Super Nintendo style game', won: allOf('snes') },
       { name: 'Third Dimension', how: 'Score in every Nintendo 64 style game', won: allOf('n64') },
+      { name: 'Total Eclipse', how: 'Score in every Sega Saturn style game', won: allOf('saturn') },
       { name: 'Blazing Fast', how: 'Score in every Sega style game', won: allOf('sega') },
       { name: 'Rune Keeper',  how: 'Score 5000 in Witch Hunt 1692', won: Number(scores.witchHunt) >= 5000 },
       { name: 'High Roller',  how: '50,000 points in total',        won: total >= 50000 },
@@ -313,6 +314,16 @@ const SETUP = `
         <circle class="sc-led" cx="24" cy="41" r="2.5"/><rect x="30" y="38" width="10" height="6" rx="1" fill="#3a78d0"/>${ribs(130, 36, 6, 4, 9, '#44444e')}
         <path d="M14 62h142v4H14z" fill="#0c0c10"/><path class="sc-wire" d="M100 62c0 22-15 20-15 46V400"/>
       </g>
+      <g class="sc sc--saturn">
+        <clipPath id="disc"><circle cx="85" cy="23" r="16"/></clipPath>
+        <path d="M58 32L64 1h42l6 31z" fill="#2a2a34"/>
+        <g class="sc-cart"><circle cx="85" cy="23" r="21" fill="#d8dcea"/><circle cx="85" cy="23" r="21" fill="none" stroke="#9aa0c8"/><image x="60" y="7" width="50" height="32" preserveAspectRatio="xMidYMid slice" clip-path="url(#disc)"/><circle cx="85" cy="23" r="3.5" fill="#101018" stroke="#d8dcea"/></g>
+        <path d="M6 42q0-10 10-10h140q10 0 10 10v6H6z" fill="#3a3a46"/><path d="M16 33h140" stroke="#5c5c6c" stroke-width="2"/><path d="M46 32q39 9 78 0v3q-39 9-78 0z" fill="#14141a"/>
+        <path d="M6 47h160v14q0 3-4 3H10q-4 0-4-3z" fill="#24242c"/><path d="M6 47h160v2H6z" fill="#4a7ae0"/>
+        <text x="85" y="60" text-anchor="middle" fill="#e8e8f8" style="font-size:6px">ECLIPSE 32</text><circle class="sc-led" cx="20" cy="41" r="2.5"/>
+        <rect x="28" y="38" width="16" height="6" rx="3" fill="#6a6a7c"/><rect x="128" y="38" width="16" height="6" rx="3" fill="#4a7ae0"/><rect x="16" y="53" width="20" height="7" rx="1" fill="#0c0c12"/><rect x="134" y="53" width="20" height="7" rx="1" fill="#0c0c12"/>
+        <path d="M18 64h136v3H18z" fill="#101016"/><path class="sc-wire" d="M144 57c0 28-59 20-59 50V400"/>
+      </g>
       <g class="sc sc--gameboy">
         <path d="M44 62h84l6 6H38z" fill="#3a3a42"/>
         <g class="sc-cart">
@@ -405,7 +416,7 @@ const Pages = {
       ctx.textAlign = 'center'; ctx.font = '8px "Press Start 2P", monospace';
       if (still || !document.body.classList.contains('fx-flicker') || Math.floor(now / 600) % 2) {
         const pocket = def.era === 'gameboy';
-        if (pocket || def.era === 'gbcolor' || def.era === 'n64') { ctx.fillStyle = pocket ? '#142616' : '#000'; ctx.fillRect(76, 172, 104, 16); }
+        if (pocket || def.era === 'gbcolor' || def.era === 'n64' || def.era === 'saturn') { ctx.fillStyle = pocket ? '#142616' : '#000'; ctx.fillRect(76, 172, 104, 16); }
         ctx.fillStyle = pocket ? '#bacc70' : '#39ff14';
         ctx.fillText('PRESS START', 128, 176);
       }
