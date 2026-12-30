@@ -91,6 +91,7 @@ function playerStats() {
       { name: 'Pocket Pro',   how: 'Score in every Game Boy style game', won: allOf('gameboy') },
       { name: 'Full Color',   how: 'Score in every Game Boy Color style game', won: allOf('gbcolor') },
       { name: 'Super Star',   how: 'Score in every Super Nintendo style game', won: allOf('snes') },
+      { name: 'Third Dimension', how: 'Score in every Nintendo 64 style game', won: allOf('n64') },
       { name: 'Blazing Fast', how: 'Score in every Sega style game', won: allOf('sega') },
       { name: 'Rune Keeper',  how: 'Score 5000 in Witch Hunt 1692', won: Number(scores.witchHunt) >= 5000 },
       { name: 'High Roller',  how: '50,000 points in total',        won: total >= 50000 },
@@ -295,6 +296,15 @@ const SETUP = `
         <rect x="116" y="51" width="13" height="8" rx="2" fill="#3a3848"/><rect x="133" y="51" width="13" height="8" rx="2" fill="#3a3848"/><path d="M22 62h126v4H22z" fill="#6d6a7c"/>
         <path class="sc-wire" d="M122 58c0 28-37 20-37 50V400"/>
       </g>
+      <g class="sc sc--n64">
+        ${cartSvg(60, '#6a6a78')}
+        <path d="M8 48q0-18 22-20h112q22 2 22 20l-4 14H12z" fill="#34343e"/><path d="M30 28h112q8 1 14 5H16q6-4 14-5z" fill="#4c4c5a"/>
+        <rect x="56" y="29" width="60" height="6" rx="2" fill="#101016"/><path d="M8 48h156l-1 4H9z" fill="#22222a"/>
+        <rect x="24" y="37" width="14" height="6" rx="3" fill="#e03a3a"/><rect x="134" y="37" width="14" height="6" rx="3" fill="#2fa84a"/>
+        <text x="85" y="46" text-anchor="middle" fill="#f0b429">SALEM 3D</text><circle class="sc-led" cx="46" cy="40" r="2.5"/>
+        <g fill="#101016" stroke="#5a5a6a"><circle cx="34" cy="57" r="4"/><circle cx="68" cy="57" r="4"/><circle cx="102" cy="57" r="4"/><circle cx="136" cy="57" r="4"/></g>
+        <path d="M20 62h130v4H20z" fill="#1a1a22"/><path class="sc-wire" d="M102 58c0 28-17 20-17 50V400"/>
+      </g>
       <g class="sc sc--sega">
         ${cartSvg(60, '#1c1c22')}
         <path d="M10 42q2-14 16-14h118q14 0 16 14l2 20H8z" fill="#1a1a1f"/><path d="M26 28h118" stroke="#44444e" stroke-width="2"/>
@@ -395,7 +405,7 @@ const Pages = {
       ctx.textAlign = 'center'; ctx.font = '8px "Press Start 2P", monospace';
       if (still || !document.body.classList.contains('fx-flicker') || Math.floor(now / 600) % 2) {
         const pocket = def.era === 'gameboy';
-        if (pocket || def.era === 'gbcolor') { ctx.fillStyle = pocket ? '#142616' : '#000'; ctx.fillRect(76, 172, 104, 16); }
+        if (pocket || def.era === 'gbcolor' || def.era === 'n64') { ctx.fillStyle = pocket ? '#142616' : '#000'; ctx.fillRect(76, 172, 104, 16); }
         ctx.fillStyle = pocket ? '#bacc70' : '#39ff14';
         ctx.fillText('PRESS START', 128, 176);
       }
