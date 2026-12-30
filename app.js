@@ -5,9 +5,9 @@
    controls and sound in console.js.
 ═══════════════════════════════════════════════════════════ */
 
-import { sfx, pressStart } from './console.js';
+import { sfx, pressStart, Input } from './console.js';
 import { mountGame, drawCover } from './games/kit.js';
-import { GAMES, ERAS } from './games/index.js';
+import { GAMES } from './games/index.js';
 
 const State = { page: 'home', params: {} };
 
@@ -101,12 +101,11 @@ function updateHud() {
 }
 
 // ─── Router ───────────────────────────────────────────────────
-// #/home  #/games  #/play/{id}  #/scores[/{id}]  #/profile
+// #/home  #/play/{id}  #/scores[/{id}]  #/profile
 
-const PAGES = ['home', 'games', 'play', 'scores', 'profile'];
+const PAGES = ['home', 'play', 'scores', 'profile'];
 
 function pageToHash(page, { id } = {}) {
-  if (page === 'play' && !id) page = 'games';
   return `#/${page}${id ? '/' + encodeURIComponent(id) : ''}`;
 }
 
@@ -133,7 +132,7 @@ function showPage(page, params) {
   State.page = page;
   State.params = params;
   document.querySelectorAll('.nav-link').forEach(el => {
-    const on = el.dataset.page === page || (page === 'play' && el.dataset.page === 'games');
+    const on = el.dataset.page === page || (page === 'play' && el.dataset.page === 'home');
     el.classList.toggle('active', on);
   });
   refreshPage();
@@ -245,74 +244,46 @@ function esc(str) {
   return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
-// ─── Cartridges ───────────────────────────────────────────────
-
-function cartridge(id) {
-  const def = getDef(id), best = bestOf(id);
-  return `
-    <div class="cartridge cartridge--${def.era}" data-cid="${esc(id)}" role="link" tabindex="0"
-         aria-label="Play ${esc(def.title)}" onclick="insertCartridge('${esc(id)}',this)">
-      <canvas class="cover" data-cover="${esc(id)}" width="256" height="192"></canvas>
-      <div class="cart-body">
-        <div class="cart-title">${esc(def.title)}</div>
-        <div class="cart-desc">${esc(def.blurb)}</div>
-        <div class="cart-foot">
-          <span>${ERAS[def.era]}</span>
-          <span>${best ? 'HI ' + pad6(best) : ''}</span>
-        </div>
-      </div>
-    </div>`;
-}
-
-function paintCovers(root = document) {
-  root.querySelectorAll('canvas[data-cover]').forEach(c => {
-    const def = getDef(c.dataset.cover);
-    if (!def) return;
-    const x = c.getContext('2d');
-    x.imageSmoothingEnabled = false;
-    drawCover(x, def);
-  });
-}
-// Covers use the pixel font, so repaint once it has arrived.
-document.fonts?.load('8px "Press Start 2P"').then(() => paintCovers()).catch(() => {});
-
-const shelf = ids => ids.map(cartridge).join('');
-
-/** Slide the cartridge into the slot, then open the game. */
-window.insertCartridge = function(id, el) {
-  if (el.classList.contains('inserting')) return;
-  sfx('select');
-  el.classList.add('inserting');
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  setTimeout(() => navigate('play', { id }), still ? 0 : 260);
-};
-
 // ─── Pages ────────────────────────────────────────────────────
 
 const Pages = {
 
+  // The only place to choose a game: the TV, its arrows and the list.
   home(el) {
     el.innerHTML = `
-      <section class="tv-deck" aria-label="Game console">
+      <section class="tv-deck" aria-label="Choose a game">
         <div class="crt">
           <button class="crt-screen" id="tv-screen" aria-label="Start this game"><canvas id="tv-canvas" width="256" height="192"></canvas></button>
           <div class="crt-panel">
             <span class="crt-brand">Ω OMEGA CONSOLE</span>
-            <span class="crt-now" id="tv-now"></span>
-            <button class="crt-knob" onclick="stepTv(-1)" aria-label="Previous game">◀</button>
-            <button class="crt-knob" onclick="stepTv(1)" aria-label="Next game">▶</button>
+            <span class="crt-speaker" aria-hidden="true"></span>
+            <button class="crt-knob" id="tv-prev" aria-label="Previous game">◀</button>
+            <button class="btn btn-create btn-sm" id="tv-start">START</button>
+            <button class="crt-knob" id="tv-next" aria-label="Next game">▶</button>
           </div>
         </div>
         <div class="game-select">
-          <h2 class="pixel-title">SELECT GAME</h2>
-          <div id="tv-list" class="select-list"></div>
-          <button class="btn btn-create" id="tv-start">START</button>
+          <h1 class="pixel-title">SELECT GAME</h1>
+          <div id="tv-list" class="select-list">
+            ${GAMES.map(({ id, title }) => `<button class="select-row" data-id="${id}"><span>${esc(title)}</span><b>${bestOf(id) ? pad6(bestOf(id)) : ''}</b></button>`).join('')}
+          </div>
         </div>
-      </section>
-      <div id="shelves"></div>`;
-    for (const id of ['tv-screen', 'tv-start'])
-      document.getElementById(id).addEventListener('click', () => { sfx('select'); navigate('play', { id: tvGame }); });
-    fillHome();
+      </section>`;
+    const on = (id, fn) => document.getElementById(id).addEventListener('click', fn);
+    const play = () => { sfx('select'); navigate('play', { id: tvGame, go: true }); };
+    on('tv-screen', play);
+    on('tv-start', play);
+    on('tv-prev', () => stepTv(-1));
+    on('tv-next', () => stepTv(1));
+    on('tv-list', e => { const b = e.target.closest('[data-id]'); if (b) setTv(b.dataset.id); });
+    setTv(tvGame, true);
+    document.activeElement?.blur?.();
+    Input.menu = btn => {
+      if (btn === 'a') play();
+      else if (btn === 'b') return false;
+      else stepTv(btn === 'up' || btn === 'left' ? -1 : 1);
+      return true;
+    };
 
     // The TV shows the chosen game's moving title picture
     const canvas = document.getElementById('tv-canvas'), ctx = canvas.getContext('2d');
@@ -327,32 +298,10 @@ const Pages = {
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    _leavePage = () => cancelAnimationFrame(raf);
+    _leavePage = () => { cancelAnimationFrame(raf); Input.menu = null; };
   },
 
-  games(el) {
-    el.innerHTML = `
-      <div class="hero-banner">
-        <h1 class="page-title glow-blue">GAMES</h1>
-        <p class="page-subtitle">Pick a cartridge and play</p>
-      </div>
-      <input class="form-input game-search" id="game-search" type="search" placeholder="Search games" aria-label="Search games">
-      <div class="filter-tabs" id="game-filters">
-        ${[['all', 'ALL'], ...Object.entries(ERAS)].map(([k, l]) => `<button class="filter-tab ${k === gameFilter ? 'active' : ''}" data-filter="${k}">${l}</button>`).join('')}
-      </div>
-      <div class="cart-grid" id="game-grid"></div>`;
-    document.getElementById('game-search').addEventListener('input', fillGames);
-    document.getElementById('game-filters').addEventListener('click', e => {
-      const b = e.target.closest('[data-filter]');
-      if (!b) return;
-      gameFilter = b.dataset.filter;
-      document.querySelectorAll('#game-filters .filter-tab').forEach(x => x.classList.toggle('active', x === b));
-      fillGames();
-    });
-    fillGames();
-  },
-
-  play(el, { id }) {
+  play(el, { id, go }) {
     const def = getDef(id);
     el.innerHTML = `
       <div class="arcade-layout">
@@ -421,6 +370,7 @@ const Pages = {
       closeTv();
     };
     showBoard(id);
+    if (go) game.start(); // chosen on the TV: straight into the game
     try { localStorage.setItem('sos-last', id); } catch (_) {}
   },
 
@@ -438,18 +388,14 @@ const Pages = {
         <div class="scoreboard">
           <h2 class="pixel-title" id="score-title"></h2>
           <div id="score-board"></div>
-          <button class="btn btn-create" id="score-play">PLAY</button>
         </div>
       </div>`;
-    let current;
     const choose = d => {
-      current = d.id;
       document.getElementById('score-title').textContent = d.title.toUpperCase();
       el.querySelectorAll('.select-row').forEach(b => b.classList.toggle('active', b.dataset.id === d.id));
       showBoard(d.id);
     };
     document.getElementById('score-games').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) choose(getDef(b.dataset.id)); });
-    document.getElementById('score-play').addEventListener('click', () => navigate('play', { id: current }));
     choose(def);
   },
 
@@ -476,53 +422,29 @@ const Pages = {
   },
 };
 
-// ─── Home and Games contents ──────────────────────────────────
+// ─── The TV on the home page ──────────────────────────────────
 
 let tvGame = GAMES[0].id;
 try { tvGame = getDef(localStorage.getItem('sos-last'))?.id || tvGame; } catch (_) {}
 
-function fillHome() {
-  const list = document.getElementById('tv-list');
-  if (!list) return;
-  list.innerHTML = GAMES.map(({ id, title }) => `<button class="select-row ${id === tvGame ? 'active' : ''}" data-cid="tv-${esc(id)}" onclick="setTv('${esc(id)}')"><span>${esc(title)}</span><b>${bestOf(id) ? pad6(bestOf(id)) : ''}</b></button>`).join('');
-  document.getElementById('tv-now').textContent = getDef(tvGame)?.title || '';
-  const row = (title, html) => `<h2 class="pixel-title shelf-title">${title}</h2><div class="cart-grid">${html}</div>`;
-  const shelves = document.getElementById('shelves');
-  shelves.innerHTML =
-    row('NINTENDO STYLE', shelf(GAMES.filter(g => g.era === 'nintendo').map(g => g.id))) +
-    row('ATARI STYLE', shelf(GAMES.filter(g => g.era === 'atari').map(g => g.id)));
-  paintCovers(shelves);
-}
-
-window.setTv = function(id) {
+/** Put a game on the TV and mark it in the list. */
+function setTv(id, quiet) {
   tvGame = id;
-  sfx('brick');
-  document.querySelectorAll('#tv-list .select-row').forEach(b => b.classList.toggle('active', b.dataset.cid === 'tv-' + id));
-  document.getElementById('tv-now').textContent = getDef(id)?.title || '';
-};
-window.stepTv = function(d) {
-  setTv(GAMES[(GAMES.findIndex(g => g.id === tvGame) + d + GAMES.length) % GAMES.length].id);
-};
-
-let gameFilter = 'all';
-
-function fillGames() {
-  const grid = document.getElementById('game-grid');
-  if (!grid) return;
-  const q = document.getElementById('game-search').value.trim().toLowerCase();
-  const found = GAMES.filter(d => (gameFilter === 'all' || d.era === gameFilter)
-    && (!q || `${d.title} ${d.blurb}`.toLowerCase().includes(q)));
-  grid.innerHTML = found.length ? shelf(found.map(d => d.id))
-    : '<div class="empty-state"><h3>No games found</h3></div>';
-  paintCovers(grid);
+  if (!quiet) sfx('brick');
+  const list = document.getElementById('tv-list');
+  for (const row of list.children) {
+    const on = row.dataset.id === id;
+    row.classList.toggle('active', on);
+    row.setAttribute('aria-current', on);
+    if (on) list.scrollTop = row.offsetTop - list.clientHeight / 2 + row.clientHeight / 2;
+  }
 }
+const stepTv = d => setTv(GAMES[(GAMES.findIndex(g => g.id === tvGame) + d + GAMES.length) % GAMES.length].id);
 
 // ─── Keyboard ─────────────────────────────────────────────────
 
 document.addEventListener('keydown', e => {
-  if (e.code === 'Escape' && Modal._open) { e.preventDefault(); Modal.close(); return; }
-  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === '/') { e.preventDefault(); navigate('games'); document.getElementById('game-search').focus(); }
+  if (e.code === 'Escape' && Modal._open) { e.preventDefault(); Modal.close(); }
 });
 
 // ─── Start ────────────────────────────────────────────────────

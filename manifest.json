@@ -41,16 +41,6 @@
   ],
   "shortcuts": [
     {
-      "name": "Games",
-      "url": "./index.html#/games",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192"
-        }
-      ]
-    },
-    {
       "name": "High Scores",
       "url": "./index.html#/scores",
       "icons": [

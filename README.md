@@ -14,14 +14,13 @@ A **retro gaming website**. Original games in the style of the Atari and Nintend
 2. Import it in `games/index.js` and add it to `GAMES`.
 3. Add the file to `APP_SHELL` in `sw.js`.
 
-The shelves, high scores, badges and Player Cards pick it up by themselves. A game's `id` is also its high-score key, so never rename one.
+The game list, high scores, badges and Player Cards pick it up by themselves. A game's `id` is also its high-score key, so never rename one.
 
 ## Pages
 
 | Route | Page |
 |---|---|
-| `#/home` | The console: pick a game on the TV or from the shelf |
-| `#/games` | All games, with search and filters |
+| `#/home` | The TV: choose a game with its arrows or the list, then START. This is the only place to choose a game |
 | `#/play/:id` | Play, with the game's high scores |
 | `#/scores/:id` | High scores for every game |
 | `#/profile` | Player Card: level, XP, badges, best scores |
