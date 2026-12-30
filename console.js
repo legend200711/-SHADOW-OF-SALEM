@@ -28,8 +28,8 @@ applySettings();
 
 const SETTING_LABELS = [
   ['scanlines', 'Scanlines',        'CRT lines over the screen'],
-  ['flicker',   'Flicker & static', 'Channel static and screen movement'],
-  ['sound',     'Console sounds',   'Beeps, boot chime and arcade effects'],
+  ['flicker',   'Flicker', 'Blinking text and other flashes'],
+  ['sound',     'Console sounds',   'Beeps, boot chime and game effects'],
   ['pad',       'On-screen pad',    'D-pad and A/B buttons on phones'],
 ];
 
@@ -46,6 +46,7 @@ window.openConsoleSettings = function () {
           <span class="option-state">${settings[key] ? 'ON' : 'OFF'}</span>
         </button>`).join('')}
       <p class="option-help">Arrow keys or D-pad: move · Enter or A: select · Esc or B: back</p>
+      <p class="option-help">All games here are original. Shadow of Salem is not connected to Atari or Nintendo.</p>
     </div>`);
   document.querySelectorAll('[data-setting]').forEach(row => row.addEventListener('click', () => {
     const on = !settings[row.dataset.setting];
@@ -70,6 +71,10 @@ const SOUNDS = {
   shadow:  [[220, 0, 0.08, 'triangle'], [165, 0.08, 0.12, 'triangle']],
   hit:     [[180, 0, 0.1, 'sawtooth'], [90, 0.1, 0.2, 'sawtooth']],
   wave:    [[523, 0, 0.08], [659, 0.08, 0.08], [784, 0.16, 0.08], [1047, 0.24, 0.16]],
+  shoot:   [[1200, 0, 0.03], [700, 0.03, 0.04]],
+  boom:    [[160, 0, 0.06, 'sawtooth'], [80, 0.05, 0.1, 'sawtooth']],
+  brick:   [[520, 0, 0.03]],
+  jump:    [[300, 0, 0.05], [450, 0.04, 0.06]],
   over:    [[392, 0, 0.15], [330, 0.15, 0.15], [262, 0.3, 0.15], [196, 0.45, 0.35]],
 };
 
@@ -81,16 +86,6 @@ export function sfx(name) {
     audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume();
     const now = audioCtx.currentTime;
-    if (name === 'static') {
-      const buf  = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.25, audioCtx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.04;
-      const src = audioCtx.createBufferSource();
-      src.buffer = buf;
-      src.connect(audioCtx.destination);
-      src.start();
-      return;
-    }
     for (const [freq, at, len, wave = 'square'] of SOUNDS[name] || []) {
       const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
       osc.type = wave;
@@ -141,10 +136,12 @@ let bootHandler = null; // lets a gamepad press start
 
 export const Input = {
   held: { up: false, down: false, left: false, right: false, a: false, b: false },
+  // Separate controls for two-player games
+  p1: { up: false, down: false }, p2: { up: false, down: false },
   _handler: null,
   capture(handler) { this._handler = handler; this.reset(); document.activeElement?.blur?.(); },
   release()        { this._handler = null; this.reset(); },
-  reset()          { for (const k in this.held) this.held[k] = false; },
+  reset()          { for (const o of [this.held, this.p1, this.p2]) for (const k in o) o[k] = false; },
 };
 
 function press(btn, down) {
@@ -174,10 +171,10 @@ function goBack() {
   sfx('back');
   if (isOpen('modal-container')) { window.Modal.close(); return; }
   if (document.querySelector('.mobile-nav-drawer.open')) { window.closeMobileNav(); return; }
-  if (/^#\/stream|^$/.test(location.hash)) return;
+  if (/^#\/home|^$/.test(location.hash)) return;
   // Only step back through pages opened inside the app.
   if (pagesVisited > 1) history.back();
-  else window.navigate('stream');
+  else window.navigate('home');
 }
 
 // ─── Spatial focus ────────────────────────────────────────────
@@ -241,13 +238,23 @@ const GAME_KEYS = {
   ...KEYS, KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', Space: 'a', Enter: 'a',
 };
 
+function twoPlayer(code, on) {
+  if (code === 'KeyW') Input.p1.up = on;
+  if (code === 'KeyS') Input.p1.down = on;
+  if (code === 'ArrowUp') Input.p2.up = on;
+  if (code === 'ArrowDown') Input.p2.down = on;
+}
+
 window.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (Input._handler) {
+  if (Input._handler && !isOpen('modal-container')) {
     const btn = GAME_KEYS[e.code];
     if (!btn) return;
+    // Leave text boxes and focused buttons outside the game alone
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     e.preventDefault();
     e.stopPropagation();
+    twoPlayer(e.code, true);
     press(btn, true);
     return;
   }
@@ -269,6 +276,7 @@ window.addEventListener('keydown', e => {
 }, true);
 
 window.addEventListener('keyup', e => {
+  twoPlayer(e.code, false);
   if (Input._handler && GAME_KEYS[e.code]) press(GAME_KEYS[e.code], false);
 }, true);
 window.addEventListener('blur', () => Input.reset());
@@ -278,17 +286,15 @@ window.addEventListener('pointerdown', e => {
 
 // ─── On-screen pad ────────────────────────────────────────────
 
-document.querySelectorAll('.touch-pad [data-btn]').forEach(el => {
+document.querySelectorAll('.touch-pad .ab [data-btn]').forEach(el => {
   const btn = el.dataset.btn;
-  let repeat = null;
-  const up = () => { clearInterval(repeat); repeat = null; el.classList.remove('down'); press(btn, false); };
+  const up = () => { el.classList.remove('down'); press(btn, false); };
   el.addEventListener('pointerdown', e => {
     e.preventDefault(); // keep focus on the page, not on the pad
     el.setPointerCapture?.(e.pointerId);
     el.classList.add('down');
     if (btn !== 'a') press(btn, true);
     else if (Input._handler) press(btn, true);
-    if (btn !== 'a' && btn !== 'b' && !Input._handler) repeat = setInterval(() => press(btn, true), 260);
   });
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);
@@ -297,6 +303,40 @@ document.querySelectorAll('.touch-pad [data-btn]').forEach(el => {
   el.addEventListener('mousedown', e => e.preventDefault());
   el.addEventListener('contextmenu', e => e.preventDefault());
 });
+
+// The D-pad follows a sliding thumb, and allows diagonals inside games.
+const dpad = document.querySelector('.touch-pad .dpad');
+if (dpad) {
+  let repeat = null, on = new Set();
+  const set = next => {
+    for (const d of on)   if (!next.has(d)) { press(d, false); dpad.querySelector(`[data-btn="${d}"]`).classList.remove('down'); }
+    for (const d of next) if (!on.has(d))   { press(d, true);  dpad.querySelector(`[data-btn="${d}"]`).classList.add('down'); }
+    on = next;
+  };
+  const read = e => {
+    const r = dpad.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1;
+    const next = new Set();
+    if (Math.hypot(x, y) < 0.2) return next;
+    const lean = Input._handler ? 0.45 : 1; // menus take one direction at a time
+    if (Math.abs(x) >= Math.abs(y) * lean) next.add(x < 0 ? 'left' : 'right');
+    if (Math.abs(y) * lean > Math.abs(x) * lean * lean || !next.size) next.add(y < 0 ? 'up' : 'down');
+    if (!Input._handler && next.size > 1) next.delete(y < 0 ? 'up' : 'down');
+    return next;
+  };
+  dpad.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    dpad.setPointerCapture?.(e.pointerId);
+    set(read(e));
+    if (!Input._handler) repeat = setInterval(() => { for (const d of on) press(d, true); }, 260);
+  });
+  dpad.addEventListener('pointermove', e => { if (dpad.hasPointerCapture?.(e.pointerId) && Input._handler) set(read(e)); });
+  const end = () => { clearInterval(repeat); set(new Set()); };
+  dpad.addEventListener('pointerup', end);
+  dpad.addEventListener('pointercancel', end);
+  dpad.addEventListener('mousedown', e => e.preventDefault());
+  dpad.addEventListener('contextmenu', e => e.preventDefault());
+}
 
 // A tap that ended a game must not also press whatever is behind it.
 let releasedAt = 0;
@@ -320,6 +360,11 @@ function pollPads(now) {
     a: on(0) || on(9), b: on(1),
   };
   if (document.hasFocus()) {
+    if (Input._handler) pads.slice(0, 2).forEach((p, i) => {
+      const o = i ? Input.p2 : Input.p1;
+      const up = p.buttons[12]?.pressed || p.axes[1] < -0.5, down = p.buttons[13]?.pressed || p.axes[1] > 0.5;
+      if (up || down || o.pad) { o.up = up; o.down = down; o.pad = up || down; }
+    });
     for (const btn in state) {
       if (state[btn] !== !!padPrev[btn]) {
         press(btn, state[btn]);
