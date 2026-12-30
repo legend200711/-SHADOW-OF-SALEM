@@ -2,23 +2,16 @@
    Chris and Shadow, a black cat, run 35 races against a small cat, a crow
    and Chris's sister, then a last one against the dragon. Jump, duck, grab flames, keep your three lives. */
 import { W, H, TOP, C, hits, clamp, seeded, sprite, box, glow, text } from './kit.js';
+import { CHRIS, SHADOW, SHADOW_LOW, SISTER, CAT, CROW, FLAME, LOG } from './sprites.js';
 
 export const LEVELS = 35;           // level 36 is the dragon
 const GROUND = 160, TOP_SPEED = 100, FLAMES_PER_LIFE = 30;
 const SAVE = 'sos-castle-race';     // the level to continue from, on this device
 
-const CHRIS  = ['..oooo..', '.oooooo.', '.osksks.', '..ssss..', '.bbbbbb.', 'sbbwwbbs', '.bbbbbb.', '.uuuuuu.', '.uu..uu.', '.ww..ww.'];
-const SHADOW = ['.......k..k.', 'kk.....k..k.', '.kk....kkkk.', '..k...kknknk', '..k...kkkkmk', '..kk..kkkkk.', '...kkkkkkkk.', '...kkkkkkkk.', '...kkkkkkkk.', '...kk...kk..'];
-const SHADOW_LOW = ['kk.....k..k.', '.kk...kkkkkk', '..k...kknknk', '...kkkkkkkmk', '...kkkkkkkk.', '...kk...kk..'];
-const SISTER = ['..yyyy..', '.yyyyyy.', 'yysksky.', 'yyssssy.', 'y.mmmm.y', '.smmmms.', '.mmmmmm.', 'mmmmmmmm', '..s..s..', '..r..r..'];
-const CAT    = ['......f.f.', 'f.....fff.', 'f....fkfkf', 'ffffffffwf', '.fofofoff.', '.ffffffff.', '.f.f..f.f.'];
-const CROW   = ['.gg.......', '..ggg.....', '...gddd...', 'dddddddkd.', '.ddddddwdyy', '..dddddd..', '....y.y...'].map(r => r.padEnd(11, '.'));
 const DRAGON = [
   '..rr............', '..rrrr..........', '...rrrrr....r.r.', '....rrrrr..rrrr.', '.....rrrrrrrykrr', 'r.....rrrrrrrrrr',
   'rr...rrrrrrr.ww.', '.rrrrrrrrrr.....', '..rrrrfffrr.....', '.....rffrr......', '.....rr.rr......', '.....y..y.......',
 ];
-const FLAME = ['...r....', '...rr...', '..rfr.r.', '.rfffrr.', '.rfyffr.', 'rffyyfr.', 'rfyywyfr', '.rfyyfr.'];
-const LOG   = ['.oooooo.', 'oyyooooo', 'yooyoook', 'yooyoooo', 'oyyokooo', '.oooooo.'];
 const THROWN = {
   phone: ['kggggk', 'gbbbbg', 'gbwbbg', 'gbbbbg', 'gbbbbg', 'ggkkgg'],   // Chris's sister
   yarn:  ['.mmmm.', 'mwmmwm', 'mmwwmm', 'mwmmwm', 'mmwwmm', '.mmmm.'],   // the cat

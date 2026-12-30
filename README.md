@@ -1,12 +1,18 @@
 # SHADOW OF SALEM
 
-A **retro gaming website**. Original games in the style of the Atari and Nintendo era, played in the browser on the Omega Console. Every game is written for this site: no emulators, no ROMs, no links to other platforms. Not connected to Atari or Nintendo.
+A **retro gaming website**. Original games in the style of Atari, Nintendo and Game Boy games, played in the browser on the Omega Console. Every game is written for this site: no emulators, no ROMs, no links to other platforms. Not connected to Atari or Nintendo.
 
 ## Games
 
-| Atari style | Nintendo style |
+Six for each console:
+
+| Console | Games |
 |---|---|
-| Witch Hunt 1692, Raven Raid, Bell & Candle, Glass Breaker, Broom Duel (1 or 2 players) | Shadow & Chris Race to the Castle, Salem Run, Crypt of Ash, Rune Fall |
+| SALEM (Nintendo style) | Shadow & Chris Race to the Castle, Salem Run, Crypt of Ash, Rune Fall, Haunted Ladders, Broom Rally |
+| POCKET SALEM (Game Boy style) | Moon Leap, Midnight Crossing, Crate Keeper, Pumpkin Catch, Salem Serpent, Bat Cave |
+| OMEGA (Atari style) | Witch Hunt 1692, Raven Raid, Bell & Candle, Glass Breaker, Broom Duel (1 or 2 players), Comet Storm |
+
+Consoles are listed in `CONSOLES` in `games/index.js`; a game's `era` is its console's id. Pocket games are drawn in greys and `kit.js` turns them into four greens; while one runs, `body.handheld` swaps the TV and controller for the handheld.
 
 ### Adding a game
 
@@ -35,7 +41,7 @@ Anything else opens Home.
 | Gamepad | D-pad / left stick | A | B |
 | Phone | On-screen D-pad | A | B |
 
-In two-player Broom Duel, player one uses W/S and player two the arrow keys, or one gamepad each. Starting a game fills the screen with a CRT TV and a controller (arrows, SELECT, START, B, A). START plays the chosen game and pauses or resumes it; SELECT moves to the next game; on wide screens the controller splits to either side. EXIT, or B while paused, goes back to the TV to choose another game. The TV stands on a shelf with two consoles of our own design; the chosen game's cartridge goes into the one that matches its `era`. **Options** (top bar) switches scanlines, flicker, sounds and the controller on or off.
+In two-player Broom Duel, player one uses W/S and player two the arrow keys, or one gamepad each. Starting a game fills the screen with a CRT TV and a controller (arrows, SELECT, START, B, A). START plays the chosen game and pauses or resumes it; SELECT moves to the next game; on wide screens the controller splits to either side. EXIT, or B while paused, goes back to the TV to choose another game. The shelf under the TV shows the chosen game's console, all of our own design. In the menu, left and right jump from console to console. **Options** (top bar) switches scanlines, flicker, sounds and the controller on or off.
 
 ## Scores
 

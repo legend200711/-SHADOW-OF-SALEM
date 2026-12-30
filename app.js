@@ -7,7 +7,7 @@
 
 import { sfx, pressStart, Input } from './console.js';
 import { mountGame, drawCover } from './games/kit.js';
-import { GAMES } from './games/index.js';
+import { GAMES, CONSOLES } from './games/index.js';
 
 const State = { page: 'home', params: {} };
 
@@ -88,6 +88,7 @@ function playerStats() {
       { name: 'Player One',   how: 'Score in any game',             won: played.length >= 1 },
       { name: 'Joystick',     how: 'Score in every Atari style game',    won: allOf('atari') },
       { name: 'Control Pad',  how: 'Score in every Nintendo style game', won: allOf('nintendo') },
+      { name: 'Pocket Pro',   how: 'Score in every Game Boy style game', won: allOf('gameboy') },
       { name: 'Rune Keeper',  how: 'Score 5000 in Witch Hunt 1692', won: Number(scores.witchHunt) >= 5000 },
       { name: 'High Roller',  how: '50,000 points in total',        won: total >= 50000 },
     ],
@@ -245,8 +246,8 @@ function esc(str) {
 }
 
 // ─── The gaming setup ─────────────────────────────────────────
-// A TV stand with two consoles of our own design. The chosen game's
-// cartridge sits in the one that matches its style.
+// A TV stand with consoles of our own design. The stand shows the one
+// the chosen game belongs to, with its cartridge in.
 
 const ribs = (x, y, n, step, h, color) => Array.from({ length: n }, (_, i) => `<rect x="${x + i * step}" y="${y}" width="2" height="${h}" fill="${color}"/>`).join('');
 
@@ -255,7 +256,7 @@ const cartSvg = (x, shell) => `<g class="sc-cart"><path d="M${x} 34V6q0-3 3-3h44
 const SETUP = `
   <div class="stand" aria-hidden="true">
     <span class="stand-carts"></span>
-    <svg class="consoles" viewBox="0 0 372 70">
+    <svg class="consoles" viewBox="0 0 172 70">
       <g class="sc sc--atari">
         ${cartSvg(60, '#2b2b30')}
         <path d="M10 40L22 25H148L160 40z" fill="#26262b"/>${ribs(24, 27, 8, 4, 12, '#0e0e11')}${ribs(116, 27, 8, 4, 12, '#0e0e11')}
@@ -267,8 +268,9 @@ const SETUP = `
         <text x="85" y="55" text-anchor="middle" fill="#f0c98a">Ω OMEGA</text>
         <circle class="sc-led" cx="152" cy="51" r="2.5"/>
         <path d="M14 62h142v4H14z" fill="#0e0e11"/>
+        <path class="sc-wire" d="M100 64c0 20-15 18-15 44V400"/>
       </g>
-      <g class="sc sc--nintendo">
+      <g class="sc sc--nintendo"><g transform="translate(-198)">
         ${cartSvg(262, '#77777f')}
         <path d="M206 26h156v18H206z" fill="#dedbd4"/><path d="M206 26h156v3H206z" fill="#f4f2ec"/>
         <rect x="256" y="27" width="62" height="5" rx="1" fill="#3a3a40"/>
@@ -279,9 +281,17 @@ const SETUP = `
         <text x="284" y="58" text-anchor="middle" fill="#c81e1e">SALEM</text>
         <rect x="314" y="50" width="12" height="9" rx="1" fill="#1c1c20"/><rect x="332" y="50" width="12" height="9" rx="1" fill="#1c1c20"/>
         <path d="M212 62h144v4H212z" fill="#6d6a64"/>
+        <path class="sc-wire" d="M320 58c0 28-36 20-36 50V400"/>
+      </g></g>
+      <g class="sc sc--gameboy">
+        <path d="M44 62h84l6 6H38z" fill="#3a3a42"/>
+        <g class="sc-cart">
+          <path d="M60 4q0-4 4-4h44q4 0 4 4v52q0 10-10 10H64q-4 0-4-4z" fill="#c9c7c0"/><path d="M60 5h52" stroke="#a19e96"/>
+          <path d="M64 8h44v26q0 4-4 4H64z" fill="#55556a"/><image x="70" y="10" width="33" height="25"/>
+          <path d="M70 43h4v4h4v4h-4v4h-4v-4h-4v-4h4z" fill="#1c1c20"/><circle cx="104" cy="45" r="4" fill="#a3215c"/><circle cx="94" cy="49" r="4" fill="#a3215c"/>
+          <path d="M78 60l5-2M86 60l5-2" stroke="#77757a" stroke-width="2"/><circle class="sc-led" cx="67" cy="21" r="1.5"/>
+        </g>
       </g>
-      <path class="sc-wire sc-wire--atari" d="M100 64c0 20-15 18-15 44V400"/>
-      <path class="sc-wire sc-wire--nintendo" d="M320 58c0 28-36 20-36 50V400"/>
     </svg>
     <span class="stand-carts"></span>
   </div>`;
@@ -297,6 +307,10 @@ function insertCart(def) {
   void stand.offsetWidth; // so the cartridge drops in again for each game
   stand.dataset.on = def.era;
 }
+
+/** The game list, sorted by console. */
+const gameRows = () => CONSOLES.map(c => `<h2 class="select-console">${c.name} <small>${c.style}</small></h2>`
+  + GAMES.filter(g => g.era === c.id).map(({ id, title }) => `<button class="select-row" data-id="${id}"><span>${esc(title)}</span><b>${bestOf(id) ? pad6(bestOf(id)) : ''}</b></button>`).join('')).join('');
 
 // ─── Pages ────────────────────────────────────────────────────
 
@@ -319,7 +333,7 @@ const Pages = {
         <div class="game-select">
           <h1 class="pixel-title">SELECT GAME</h1>
           <div id="tv-list" class="select-list">
-            ${GAMES.map(({ id, title }) => `<button class="select-row" data-id="${id}"><span>${esc(title)}</span><b>${bestOf(id) ? pad6(bestOf(id)) : ''}</b></button>`).join('')}
+            ${gameRows()}
           </div>
         </div>
       </section>`;
@@ -335,20 +349,26 @@ const Pages = {
     Input.menu = btn => {
       if (btn === 'a' || btn === 'start') play();
       else if (btn === 'b') return false;
-      else stepTv(btn === 'up' || btn === 'left' ? -1 : 1);
+      else if (btn === 'left' || btn === 'right') stepConsole(btn === 'left' ? -1 : 1);
+      else stepTv(btn === 'up' ? -1 : 1);
       return true;
     };
 
     // The TV shows the chosen game's moving title picture
-    const canvas = document.getElementById('tv-canvas'), ctx = canvas.getContext('2d');
+    const canvas = document.getElementById('tv-canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.imageSmoothingEnabled = false;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let raf = 0;
     const loop = now => {
       const def = getDef(tvGame);
       drawCover(ctx, def, still ? 0 : now / 1000);
-      ctx.fillStyle = '#39ff14'; ctx.textAlign = 'center'; ctx.font = '8px "Press Start 2P", monospace';
-      if (still || !document.body.classList.contains('fx-flicker') || Math.floor(now / 600) % 2) ctx.fillText('PRESS START', 128, 176);
+      ctx.textAlign = 'center'; ctx.font = '8px "Press Start 2P", monospace';
+      if (still || !document.body.classList.contains('fx-flicker') || Math.floor(now / 600) % 2) {
+        const pocket = def.era === 'gameboy';
+        if (pocket) { ctx.fillStyle = '#142616'; ctx.fillRect(76, 172, 104, 16); }
+        ctx.fillStyle = pocket ? '#bacc70' : '#39ff14';
+        ctx.fillText('PRESS START', 128, 176);
+      }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -365,7 +385,7 @@ const Pages = {
             <div class="setup"><div class="crt">
               <div class="crt-screen"><canvas id="game-canvas" aria-label="${esc(def.title)} game screen"></canvas></div>
               <div class="crt-panel">
-                <span class="crt-brand">Ω OMEGA CONSOLE</span>
+                <span class="crt-brand">Ω ${def.era === 'gameboy' ? 'POCKET SALEM' : 'OMEGA CONSOLE'}</span>
                 <span class="crt-speaker" aria-hidden="true"></span>
                 <button class="crt-knob tv-exit" id="tv-exit">EXIT</button>
                 <span class="crt-dials" aria-hidden="true"><i></i><i></i></span>
@@ -397,6 +417,7 @@ const Pages = {
     const openTv = () => {
       if (isOn()) return;
       document.body.classList.add('tv-on');
+      document.body.classList.toggle('handheld', def.era === 'gameboy'); // the TV becomes the handheld
       document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })
         .then(() => { if (!isOn()) document.exitFullscreen(); }).catch(() => {});
     };
@@ -422,7 +443,7 @@ const Pages = {
       left = true;
       document.removeEventListener('fullscreenchange', onFull);
       game.stop();
-      document.body.classList.remove('tv-on');
+      document.body.classList.remove('tv-on', 'handheld');
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     };
     insertCart(def);
@@ -441,7 +462,7 @@ const Pages = {
       </div>
       <div class="scores-layout">
         <div class="select-list" id="score-games">
-          ${GAMES.map(d => `<button class="select-row ${d.id === def.id ? 'active' : ''}" data-id="${esc(d.id)}"><span>${esc(d.title)}</span><b>${bestOf(d.id) ? pad6(bestOf(d.id)) : ''}</b></button>`).join('')}
+          ${gameRows()}
         </div>
         <div class="scoreboard">
           <h2 class="pixel-title" id="score-title"></h2>
@@ -499,6 +520,13 @@ function setTv(id, quiet) {
   }
 }
 const stepTv = d => setTv(GAMES[(GAMES.findIndex(g => g.id === tvGame) + d + GAMES.length) % GAMES.length].id);
+
+/** Left and right on the controller jump to the next console's games. */
+function stepConsole(d) {
+  const i = CONSOLES.findIndex(c => c.id === getDef(tvGame).era);
+  const era = CONSOLES[(i + d + CONSOLES.length) % CONSOLES.length].id;
+  setTv(GAMES.find(g => g.era === era).id);
+}
 
 // ─── Keyboard ─────────────────────────────────────────────────
 

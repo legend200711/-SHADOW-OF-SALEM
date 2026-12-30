@@ -4,7 +4,7 @@
    over, score bar and input. A game only supplies its rules.
 
    A game definition:
-     { id, title, era: 'atari' | 'nintendo', blurb, help,
+     { id, title, era: a console id from index.js, blurb, help,
        modes?: ['1 PLAYER', …], art(ctx, t), create(api, mode) }
    create() returns:
      { score, lives?, hud?, update(dt), draw(ctx), press?(btn) }
@@ -91,6 +91,19 @@ export function stars(ctx, t = 0) {
   }
 }
 
+// The handheld's screen shows four shades of green, whatever a game draws.
+const SHADES = [[20, 38, 22], [62, 98, 50], [128, 156, 58], [186, 204, 112]];
+
+export function pocketScreen(ctx) {
+  const img = ctx.getImageData(0, 0, W, H), d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+    const s = SHADES[l < 50 ? 0 : l < 115 ? 1 : l < 185 ? 2 : 3];
+    d[i] = s[0]; d[i + 1] = s[1]; d[i + 2] = s[2];
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
 /** Cover art: the game's picture with its title. Also used as the title screen. */
 export function drawCover(ctx, def, t = 0) {
   box(ctx, 0, 0, W, H, C.bg);
@@ -103,9 +116,11 @@ export function drawCover(ctx, def, t = 0) {
   }
   const shown = lines.filter(Boolean).slice(0, 3);
   shown.forEach((l, i) => {
-    text(ctx, l, W / 2 + 2, 22 + i * 20, C.purple, 'center', 16);
+    if (def.era === 'gameboy') for (const [a, b] of [[-2, 0], [2, 0], [0, -2], [0, 2], [2, 2], [-2, 2], [2, -2], [-2, -2]]) text(ctx, l, W / 2 + a, 20 + i * 20 + b, '#000', 'center', 16);
+    else text(ctx, l, W / 2 + 2, 22 + i * 20, C.purple, 'center', 16);
     text(ctx, l, W / 2, 20 + i * 20, C.white, 'center', 16);
   });
+  if (def.era === 'gameboy') pocketScreen(ctx);
 }
 
 // ─── Grid walking (maze games) ────────────────────────────────
@@ -175,7 +190,8 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
  *       onStart(), onQuit()
  */
 export function mountGame(canvas, def, { best = 0, name = 'AAA', getsOnBoard, onScore, onStart, onQuit } = {}) {
-  const ctx = canvas.getContext('2d');
+  const pocket = def.era === 'gameboy';
+  const ctx = canvas.getContext('2d', { willReadFrequently: pocket });
   canvas.width = W; canvas.height = H;
   ctx.imageSmoothingEnabled = false;
 
@@ -270,8 +286,9 @@ export function mountGame(canvas, def, { best = 0, name = 'AAA', getsOnBoard, on
   function draw() {
     if (screen === 'title') {
       drawCover(ctx, def, t);
+      if (pocket) box(ctx, 64, 154, 128, 34, '#000');
       if (Math.floor(t * 1.6) % 2 === 0) text(ctx, 'PRESS START', W / 2, 160, C.green, 'center');
-      text(ctx, 'HI ' + pad(hi), W / 2, 176, C.blue, 'center');
+      text(ctx, 'HI ' + pad(hi), W / 2, 176, pocket ? C.white : C.blue, 'center');
       return;
     }
     if (screen === 'modes') {
@@ -285,8 +302,8 @@ export function mountGame(canvas, def, { best = 0, name = 'AAA', getsOnBoard, on
     ctx.restore();
     box(ctx, 0, 0, W, TOP, '#000');
     if (game.score !== undefined) text(ctx, pad(game.score), 4, 4);
-    if (game.lives !== undefined) text(ctx, '♥'.repeat(Math.max(0, game.lives)), W - 4, 4, C.red, 'right');
-    if (game.hud) text(ctx, game.hud, W / 2, 4, C.blue, 'center');
+    if (game.lives !== undefined) text(ctx, '♥'.repeat(Math.max(0, game.lives)), W - 4, 4, pocket ? C.white : C.red, 'right');
+    if (game.hud) text(ctx, game.hud, W / 2, 4, pocket ? C.white : C.blue, 'center');
     if (screen === 'play' && bannerFor > 0) {
       box(ctx, 0, 84, W, 24, 'rgba(0,0,0,.75)');
       text(ctx, banner, W / 2, 92, C.white, 'center');
@@ -333,6 +350,7 @@ export function mountGame(canvas, def, { best = 0, name = 'AAA', getsOnBoard, on
     }
     if (screen === 'name' && t > 0.8 && (Input.held.up || Input.held.down) && (repeat -= dt) <= 0) { turnLetter(Input.held.up ? 1 : -1); repeat = 0.11; }
     draw();
+    if (pocket) pocketScreen(ctx);
     raf = requestAnimationFrame(frame);
   }
 
