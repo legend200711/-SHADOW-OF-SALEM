@@ -1,6 +1,6 @@
 /* SHADOW & CHRIS: RACE TO THE CASTLE
-   35 races against the cat, the crow and Chris's sister, then a last one
-   against the dragon. Jump, duck, grab flames, keep your three lives. */
+   Chris and Shadow, a black cat, run 35 races against a small cat, a crow
+   and Chris's sister, then a last one against the dragon. Jump, duck, grab flames, keep your three lives. */
 import { W, H, TOP, C, hits, clamp, seeded, sprite, box, glow, text } from './kit.js';
 
 export const LEVELS = 35;           // level 36 is the dragon
@@ -8,7 +8,8 @@ const GROUND = 160, TOP_SPEED = 100, FLAMES_PER_LIFE = 30;
 const SAVE = 'sos-castle-race';     // the level to continue from, on this device
 
 const CHRIS  = ['..oooo..', '.oooooo.', '.osksks.', '..ssss..', '.bbbbbb.', 'sbbwwbbs', '.bbbbbb.', '.uuuuuu.', '.uu..uu.', '.ww..ww.'];
-const SHADOW = ['..pppp..', '.pkkkkp.', '.pknknp.', '.pkkkkp.', 'pkkkkkkp', 'pkkppkkp', 'pkkkkkkp', '.pkkkkp.', '.pkppkp.', '.pp..pp.'];
+const SHADOW = ['.......k..k.', 'kk.....k..k.', '.kk....kkkk.', '..k...kknknk', '..k...kkkkmk', '..kk..kkkkk.', '...kkkkkkkk.', '...kkkkkkkk.', '...kkkkkkkk.', '...kk...kk..'];
+const SHADOW_LOW = ['kk.....k..k.', '.kk...kkkkkk', '..k...kknknk', '...kkkkkkkmk', '...kkkkkkkk.', '...kk...kk..'];
 const SISTER = ['..yyyy..', '.yyyyyy.', 'yysksky.', 'yyssssy.', 'y.mmmm.y', '.smmmms.', '.mmmmmm.', 'mmmmmmmm', '..s..s..', '..r..r..'];
 const CAT    = ['......f.f.', 'f.....fff.', 'f....fkfkf', 'ffffffffwf', '.fofofoff.', '.ffffffff.', '.f.f..f.f.'];
 const CROW   = ['.gg.......', '..ggg.....', '...gddd...', 'dddddddkd.', '.ddddddwdyy', '..dddddd..', '....y.y...'].map(r => r.padEnd(11, '.'));
@@ -74,6 +75,13 @@ function scenery(ctx, cam, n) {
   }
 }
 
+/** Shadow is a black cat, so a thin moonlit edge makes them stand out at night. */
+function runner(ctx, rows, x, y, scale) {
+  if (rows === SHADOW || rows === SHADOW_LOW) for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]])
+    sprite(ctx, rows, x + a * scale / 2, y + b * scale / 2, { scale, tint: '#9a86d8' });
+  sprite(ctx, rows, x, y, { scale });
+}
+
 function loadSave() {
   try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s.level > 1 && s.level <= LEVELS + 1) return { level: Math.floor(s.level), who: s.who ? 1 : 0 }; } catch (_) {}
   return null;
@@ -84,7 +92,7 @@ function store(level, who) {
 
 export default {
   id: 'castleRace', title: 'Shadow & Chris Race to the Castle', era: 'nintendo',
-  blurb: 'Race the cat, the crow and Chris\'s sister to the castle, then outrun the dragon.',
+  blurb: 'Chris and Shadow the black cat race a small cat, a crow and Chris\'s sister to the castle, then outrun the dragon.',
   help: 'Right to run, left to slow down, A or up to jump, down to duck. Dodge what they throw, grab flames and do not finish last. 30 flames win back a life.',
   get modes() {
     const s = loadSave();
@@ -97,7 +105,7 @@ export default {
     const hop = i => Math.abs(Math.sin(t * 6 + i)) * 5;
     sprite(ctx, CROW, 14, 84 + Math.sin(t * 3) * 4, { scale: 2 });
     sprite(ctx, CAT, 14, 138 - hop(0), { scale: 2 }); sprite(ctx, SISTER, 46, 122 - hop(1), { scale: 3 });
-    sprite(ctx, SHADOW, 84, 112 - hop(2), { scale: 4 }); sprite(ctx, CHRIS, 128, 112 - hop(3), { scale: 4 });
+    runner(ctx, SHADOW, 78, 112 - hop(2), 4); sprite(ctx, CHRIS, 128, 112 - hop(3), { scale: 4 });
     sprite(ctx, FLAME, 168, 126, { scale: 2 });
   },
 
@@ -265,12 +273,12 @@ export default {
       }
 
       const run = (pic, x, y, duck) => {
-        const rows = duck ? pic.slice(0, 4).concat(pic.slice(8)) : pic;
-        sprite(ctx, rows, x - 3, y - (hero.vx > 5 && ground > 0 ? bob : 0) - (duck ? 1 : 0), { scale: 2 });
+        const rows = !duck ? pic : pic === SHADOW ? SHADOW_LOW : pic.slice(0, 4).concat(pic.slice(8));
+        runner(ctx, rows, x + 5 - rows[0].length, y - (hero.vx > 5 && ground > 0 ? bob : 0) - (duck ? 1 : 0), 2);
       };
       const mate = path[0] || hero;
       glow(ctx, hero.x + 5, hero.y + 10, 22, '168,85,247', 0.25);
-      run(who ? CHRIS : SHADOW, mate.x - 6, mate.y, mate.duck);
+      run(who ? CHRIS : SHADOW, mate.x - 8, mate.y, mate.duck);
       if (!(safe > 0 && Math.floor(t * 8) % 2)) run(who ? SHADOW : CHRIS, hero.x, hero.y, hero.duck);
 
       for (const i of items) {
