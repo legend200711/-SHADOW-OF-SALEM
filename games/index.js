@@ -33,11 +33,18 @@ import potionSwap       from './potion-swap.js';
 import moonDuel         from './moon-duel.js';
 import ghostBomber      from './ghost-bomber.js';
 import towerGuard       from './tower-guard.js';
+import lanternQuest     from './lantern-quest.js';
+import spiritTamer      from './spirit-tamer.js';
+import witchGarden      from './witch-garden.js';
+import moonFishing      from './moon-fishing.js';
+import graveGolf        from './grave-golf.js';
+import cauldronPinball  from './cauldron-pinball.js';
 
 // Consoles of our own design; ids are the games' `era`.
 export const CONSOLES = [
   { id: 'nintendo', name: 'SALEM',        style: 'Nintendo style' },
-  { id: 'gameboy',  name: 'POCKET SALEM', style: 'Game Boy style' },
+  { id: 'gameboy',  name: 'POCKET SALEM', style: 'Game Boy style', handheld: true },
+  { id: 'gbcolor',  name: 'SALEM COLOR',  style: 'Game Boy Color style', handheld: true },
   { id: 'snes',     name: 'SUPER SALEM',  style: 'Super Nintendo style' },
   { id: 'sega',     name: 'BLAZE 16',     style: 'Sega style' },
   { id: 'atari',    name: 'OMEGA',        style: 'Atari style' },
@@ -46,6 +53,7 @@ export const CONSOLES = [
 export const GAMES = [
   castleRace, salemRun, cryptOfAsh, runeFall, hauntedLadders, broomRally,
   moonLeap, midnightCrossing, crateKeeper, pumpkinCatch, salemSerpent, batCave,
+  lanternQuest, spiritTamer, witchGarden, moonFishing, graveGolf, cauldronPinball,
   salemKart, skyCastle, potionSwap, moonDuel, ghostBomber, towerGuard,
   shadowDash, graveBrawl, nightWing, mineCart, pumpkinPatrol, frostRun,
   witchHunt, ravenRaid, bellCandle, glassBreaker, broomDuel, cometStorm,

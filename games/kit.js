@@ -298,7 +298,7 @@ export function mountGame(canvas, def, { best = 0, name = 'AAA', getsOnBoard, on
   function draw() {
     if (screen === 'title') {
       drawCover(ctx, def, t);
-      if (pocket) box(ctx, 64, 154, 128, 34, '#000');
+      if (pocket || def.era === 'gbcolor') box(ctx, 64, 154, 128, 34, '#000'); // bright pictures
       if (Math.floor(t * 1.6) % 2 === 0) text(ctx, 'PRESS START', W / 2, 160, C.green, 'center');
       text(ctx, 'HI ' + pad(hi), W / 2, 176, pocket ? C.white : C.blue, 'center');
       return;

@@ -176,7 +176,7 @@ body:has(.tv-deck) { background: var(--room-wall) fixed; }
 .stand-carts { flex: 1; min-width: 0; height: 44px; background: repeating-linear-gradient(90deg, #2b2b30 0 9px, #000 9px 10px, #77777f 10px 19px, #000 19px 20px, #3c2415 20px 29px, #000 29px 30px); -webkit-mask: linear-gradient(#000 0 0); }
 .sc { display: none; }
 .sc-led { fill: #ff3b30; filter: drop-shadow(0 0 3px #ff3b30); }
-.stand[data-on="atari"] .sc--atari, .stand[data-on="nintendo"] .sc--nintendo, .stand[data-on="gameboy"] .sc--gameboy, .stand[data-on="snes"] .sc--snes, .stand[data-on="sega"] .sc--sega { display: block; }
+.stand[data-on="atari"] .sc--atari, .stand[data-on="nintendo"] .sc--nintendo, .stand[data-on="gameboy"] .sc--gameboy, .stand[data-on="gbcolor"] .sc--gbcolor, .stand[data-on="snes"] .sc--snes, .stand[data-on="sega"] .sc--sega { display: block; }
 .stand:not([data-on=""]) .sc-cart { animation: cart-in .28s steps(5); }
 .sc-wire { display: none; fill: none; stroke: #08080a; stroke-width: 4; }
 @keyframes cart-in { from { transform: translateY(-26px); } }
@@ -490,6 +490,15 @@ body.handheld:not(.pad-hidden) .touch-pad::after { /* speaker */
   content: ''; position: absolute; right: 22px; bottom: 16px; width: 66px; height: 44px; transform: rotate(-22deg); border-radius: 4px; pointer-events: none;
   background: repeating-linear-gradient(90deg, #7d7a72 0 5px, transparent 5px 12px);
 }
+/* the colour handheld */
+[data-era="gbcolor"].handheld .play-tv::before { background: linear-gradient(160deg, #2cc4ba, #14857e); border-radius: 26px 26px 54px 54px; box-shadow: inset 2px 2px 0 #7ae8e0, inset -3px -4px 0 #0c5f5a, 0 12px 30px #000; }
+[data-era="gbcolor"].tv-on.handheld .play-tv .crt { background: #1c1c24; border-radius: 12px 12px 34px 34px; box-shadow: inset 2px 2px 0 #000; }
+[data-era="gbcolor"].handheld .play-tv .crt-screen { background: #000; }
+[data-era="gbcolor"].handheld .crt-brand { background: linear-gradient(90deg, #ff5a5a, #ffd23f, #4ae05a, #3fb8ff, #c070ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+[data-era="gbcolor"].handheld .ab button { color: #14101e; background: radial-gradient(circle at 38% 32%, #ffe88a, #f0b429 62%); box-shadow: 0 4px 0 #8a5a08; }
+[data-era="gbcolor"].handheld .ss button { color: #063a37; }
+[data-era="gbcolor"].handheld .ss button::after { background: #1c1c24; box-shadow: 0 2px 0 #0c5f5a; }
+body[data-era="gbcolor"].handheld:not(.pad-hidden) .touch-pad::after { background: radial-gradient(circle, #0c5f5a 2.5px, transparent 3px) 0 0 / 11px 11px; transform: none; }
 @media (max-height: 660px) and (orientation: portrait) {
   body.handheld.tv-on { --ctl: 222px; }
   body.tv-on.handheld:not(.pad-hidden) .touch-pad { padding-bottom: 52px; }
