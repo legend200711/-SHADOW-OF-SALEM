@@ -836,10 +836,20 @@ const Pages = {
     const def = getDef(id);
     el.innerHTML = `
       <div class="arcade-layout">
-        <div class="cabinet">
-          <h1 class="cabinet-marquee">${esc(def.title.toUpperCase())}</h1>
-          <div class="cabinet-screen"><canvas id="game-canvas" aria-label="${esc(def.title)} game screen"></canvas></div>
-          <div class="cabinet-deck">
+        <div>
+          <h1 class="play-title">${esc(def.title.toUpperCase())}</h1>
+          <div class="play-tv" id="play-tv">
+            <div class="crt">
+              <div class="crt-screen"><canvas id="game-canvas" aria-label="${esc(def.title)} game screen"></canvas></div>
+              <div class="crt-panel">
+                <span class="crt-brand">Ω OMEGA CONSOLE</span>
+                <span class="crt-speaker" aria-hidden="true"></span>
+                <button class="crt-knob tv-exit" id="tv-exit">EXIT</button>
+                <span class="crt-dials" aria-hidden="true"><i></i><i></i></span>
+              </div>
+            </div>
+          </div>
+          <div class="play-deck">
             <button class="btn btn-create" id="game-start">START</button>
             <p>${esc(def.help)} B or Esc pauses.</p>
           </div>
@@ -858,14 +868,38 @@ const Pages = {
           </div>
         </aside>
       </div>`;
-    const game = mountGame(document.getElementById('game-canvas'), def, { best: bestOf(id), onGameOver: score => saveScore(id, score) });
+    // Playing fills the screen with the TV and the controller (body.tv-on).
+    // Real full screen is added where the browser has it; iPhones do not.
     const start = document.getElementById('game-start');
-    start.addEventListener('click', () => {
-      document.querySelector('.cabinet-screen').scrollIntoView({ block: 'center' });
-      game.start();
+    const isOn = () => document.body.classList.contains('tv-on');
+    const openTv = () => {
+      if (isOn()) return;
+      document.body.classList.add('tv-on');
+      document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })
+        .then(() => { if (!isOn()) document.exitFullscreen(); }).catch(() => {});
+    };
+    const closeTv = () => {
+      if (!isOn()) return;
+      document.body.classList.remove('tv-on');
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      start.textContent = game.screen === 'pause' ? 'CONTINUE' : 'START';
+      start.focus({ preventScroll: true });
+    };
+    const game = mountGame(document.getElementById('game-canvas'), def, {
+      best: bestOf(id), onGameOver: score => saveScore(id, score), onStart: openTv, onQuit: closeTv,
     });
+    const exit = () => { game.leave(); closeTv(); };
+    // Esc or the phone's back button ends full screen without telling the game
+    const onFull = () => { if (!document.fullscreenElement && isOn()) exit(); };
+    document.addEventListener('fullscreenchange', onFull);
+    document.getElementById('tv-exit').addEventListener('click', exit);
+    start.addEventListener('click', () => game.start());
     start.focus({ preventScroll: true }); // Enter starts straight away
-    _leavePage = () => game.stop();
+    _leavePage = () => {
+      document.removeEventListener('fullscreenchange', onFull);
+      game.stop();
+      closeTv();
+    };
     showBoard(id);
     try { localStorage.setItem('sos-last', id); } catch (_) {}
   },

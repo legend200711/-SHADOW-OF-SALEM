@@ -168,7 +168,7 @@ export function wantedDir(held) {
 
 // ─── Running a game ───────────────────────────────────────────
 
-export function mountGame(canvas, def, { best = 0, onGameOver } = {}) {
+export function mountGame(canvas, def, { best = 0, onGameOver, onStart, onQuit } = {}) {
   const ctx = canvas.getContext('2d');
   canvas.width = W; canvas.height = H;
   ctx.imageSmoothingEnabled = false;
@@ -217,13 +217,20 @@ export function mountGame(canvas, def, { best = 0, onGameOver } = {}) {
     }
   }
 
-  function quit() { screen = 'title'; Input.release(); }
+  function quit() { screen = 'title'; Input.release(); onQuit?.(); }
+
+  /** Back to the page: a running game waits, paused, until start() is called. */
+  function leave() {
+    if (screen === 'play' || screen === 'pause') { screen = 'pause'; Input.release(); }
+    else quit();
+  }
 
   function start() {
+    onStart?.();
     if (screen === 'title') {
       Input.capture(onButton);
       if (def.modes) { mode = Math.min(mode, def.modes.length - 1); screen = 'modes'; sfx('select'); } else begin();
-    } else if (screen === 'pause') screen = 'play';
+    } else if (screen === 'pause') { Input.capture(onButton); screen = 'play'; }
     else if (screen === 'over' && t > 0.8) begin();
   }
 
@@ -307,7 +314,7 @@ export function mountGame(canvas, def, { best = 0, onGameOver } = {}) {
   raf = requestAnimationFrame(frame);
 
   return {
-    start,
+    start, leave,
     get screen() { return screen; },
     get game() { return game; },
     stop() {

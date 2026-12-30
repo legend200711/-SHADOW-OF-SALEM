@@ -36,7 +36,7 @@ Anything else opens Home.
 | Gamepad | D-pad / left stick | A or Start | B |
 | Phone | On-screen D-pad | A | B |
 
-In two-player Broom Duel, player one uses W/S and player two the arrow keys, or one gamepad each. **Options** (top bar) switches scanlines, flicker, sounds and the on-screen pad on or off.
+In two-player Broom Duel, player one uses W/S and player two the arrow keys, or one gamepad each. Starting a game fills the screen with a CRT TV and a controller (arrows, B, A); on wide screens the controller splits to either side. EXIT returns to the page with the game paused. **Options** (top bar) switches scanlines, flicker, sounds and the controller on or off.
 
 ## Scores
 
