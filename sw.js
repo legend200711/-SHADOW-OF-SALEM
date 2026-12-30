@@ -4,25 +4,17 @@
    • App files          network-first, cached copy when offline or slow.
                         Deploys show up on the next load; no version bump
                         is needed when app.js / style.css / etc. change.
-   • Firebase SDK       cache-first (URLs are versioned and never change).
    • Google Fonts       cached after first use.
-   • Images             network-first, most recent MAX_IMAGES kept offline.
-   • Firestore, Auth and uploads are never intercepted.
 
    When adding a new app file or game, add it to APP_SHELL.
-   When upgrading Firebase, change SDK_BASE here, in firebase.js and app.js.
 ═══════════════════════════════════════════════════════════ */
 
 // Caches are shared by every app on the same origin, so only ever touch
 // caches that start with this prefix.
 const PREFIX       = 'shadow-of-salem-';
-const STATIC_CACHE = PREFIX + 'static-v2';
-const IMAGE_CACHE  = PREFIX + 'images-v2';
+const STATIC_CACHE = PREFIX + 'static-v3';
 
-const MAX_IMAGES      = 60;
 const NETWORK_TIMEOUT = 4000; // ms before falling back to a cached copy
-
-const SDK_BASE = 'https://www.gstatic.com/firebasejs/12.19.0/';
 
 const APP_SHELL = [
   './',
@@ -42,8 +34,6 @@ const APP_SHELL = [
   'games/salem-run.js',
   'games/sprites.js',
   'games/witch-hunt.js',
-  'firebase.js',
-  'storage.js',
   'pwa.js',
   'manifest.json',
   'icons/icon.svg',
@@ -51,28 +41,21 @@ const APP_SHELL = [
   'icons/icon-512.png',
 ];
 
-// The app cannot boot without these.
-const SDK_FILES = ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js'];
-
 const SCOPE = new URL(self.registration.scope);
 const INDEX = SCOPE.href;
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(STATIC_CACHE);
-    await Promise.all([
-      cache.addAll(APP_SHELL.map(path => new Request(path, { cache: 'reload' }))),
-      cache.addAll(SDK_FILES.map(file => SDK_BASE + file)),
-    ]);
+    await cache.addAll(APP_SHELL.map(path => new Request(path, { cache: 'reload' })));
     await self.skipWaiting();
   })());
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    const keep = [STATIC_CACHE, IMAGE_CACHE];
     for (const name of await caches.keys()) {
-      if (name.startsWith(PREFIX) && !keep.includes(name)) await caches.delete(name);
+      if (name.startsWith(PREFIX) && name !== STATIC_CACHE) await caches.delete(name);
     }
     await self.clients.claim();
   })());
@@ -94,41 +77,29 @@ self.addEventListener('fetch', event => {
       event.respondWith(fetch(request).catch(() => caches.match(INDEX)));
       return;
     }
-    event.respondWith(networkFirst(event, STATIC_CACHE, isIndex ? INDEX : request));
+    event.respondWith(networkFirst(event, isIndex ? INDEX : request));
     return;
   }
 
-  if (url.href.startsWith(SDK_BASE) || url.hostname === 'fonts.gstatic.com') {
+  if (url.hostname === 'fonts.gstatic.com') {
     event.respondWith(cacheFirst(request));
     return;
   }
 
   if (url.hostname === 'fonts.googleapis.com') {
-    event.respondWith(networkFirst(event, STATIC_CACHE, request));
-    return;
-  }
-
-  if (request.destination === 'image' && url.protocol === 'https:') {
-    event.respondWith(networkFirst(event, IMAGE_CACHE, request));
+    event.respondWith(networkFirst(event, request));
   }
 });
 
-async function networkFirst(event, cacheName, key) {
+async function networkFirst(event, key) {
   const { request } = event;
-  const cache = await caches.open(cacheName);
+  const cache = await caches.open(STATIC_CACHE);
 
   // 'no-cache' revalidates with the server so a deploy never mixes old and new
-  // app files. Media URLs are immutable, so images use the normal HTTP cache.
-  const init = cacheName === STATIC_CACHE ? { cache: 'no-cache' } : undefined;
-
-  const network = fetch(request, init).then(async response => {
-    // Cross-origin images are opaque: usable, but their status is hidden.
-    if (response.ok || (cacheName === IMAGE_CACHE && response.type === 'opaque')) {
-      try {
-        await cache.put(key, response.clone());
-        if (cacheName === IMAGE_CACHE) await trim(cache, MAX_IMAGES);
-      } catch (_) { /* storage full — still serve the response */ }
-    }
+  // app files.
+  const network = fetch(request, { cache: 'no-cache' }).then(async response => {
+    // If storage is full, still serve the response.
+    if (response.ok) await cache.put(key, response.clone()).catch(() => {});
     return response;
   });
   // Let a slow response finish updating the cache after we have answered.
@@ -150,9 +121,4 @@ async function cacheFirst(request) {
   const response = await fetch(request);
   if (response.ok) await cache.put(request, response.clone()).catch(() => {});
   return response;
-}
-
-async function trim(cache, max) {
-  const keys = await cache.keys(); // oldest first
-  await Promise.all(keys.slice(0, Math.max(0, keys.length - max)).map(k => cache.delete(k)));
 }

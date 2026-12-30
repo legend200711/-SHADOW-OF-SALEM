@@ -2,7 +2,7 @@
    SHADOW OF SALEM — console.js
    The "Omega Console" layer: settings, sound effects, boot
    screen, and one input system shared by keyboard, gamepad and
-   the on-screen pad. No Firebase code in here.
+   the on-screen pad.
 ═══════════════════════════════════════════════════════════ */
 
 // ─── Settings (kept on this device) ───────────────────────────

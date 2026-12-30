@@ -168,7 +168,13 @@ export function wantedDir(held) {
 
 // ─── Running a game ───────────────────────────────────────────
 
-export function mountGame(canvas, def, { best = 0, onGameOver, onStart, onQuit } = {}) {
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+
+/**
+ * opts: best, name (last initials used), getsOnBoard(score), onScore(initials, score),
+ *       onStart(), onQuit()
+ */
+export function mountGame(canvas, def, { best = 0, name = 'AAA', getsOnBoard, onScore, onStart, onQuit } = {}) {
   const ctx = canvas.getContext('2d');
   canvas.width = W; canvas.height = H;
   ctx.imageSmoothingEnabled = false;
@@ -176,6 +182,7 @@ export function mountGame(canvas, def, { best = 0, onGameOver, onStart, onQuit }
   let screen = 'title', raf = 0, last = 0, t = 0;
   let game = null, mode = 0, hi = best, won = false, message = '';
   let banner = '', bannerFor = 0;
+  let initials = [...name.padEnd(3, 'A')], spot = 0, repeat = 0; // entering a high score
   const pointers = new Map(); // finger or mouse positions, in game pixels
 
   const api = {
@@ -186,11 +193,29 @@ export function mountGame(canvas, def, { best = 0, onGameOver, onStart, onQuit }
       screen = 'over'; t = 0; won = win; message = msg;
       sfx(win ? 'wave' : 'over');
       if (game.score === undefined) return; // two-player games have no score
-      const record = game.score > hi;
       hi = Math.max(hi, game.score);
-      onGameOver?.(game.score, record);
+      if (getsOnBoard?.(game.score)) { screen = 'name'; spot = 0; }
     },
   };
+
+  function turnLetter(by) {
+    const i = Math.max(0, LETTERS.indexOf(initials[spot]));
+    initials[spot] = LETTERS[(i + by + LETTERS.length) % LETTERS.length];
+    sfx('brick');
+  }
+
+  function saveName() {
+    screen = 'over'; t = 0;
+    sfx('wave');
+    onScore?.(initials.join(''), game.score);
+  }
+
+  function nameButton(btn) {
+    if (btn === 'up' || btn === 'down') { turnLetter(btn === 'up' ? 1 : -1); repeat = 0.4; }
+    if (btn === 'left' || btn === 'b')  spot = Math.max(0, spot - 1);
+    if (btn === 'right') spot = Math.min(2, spot + 1);
+    if (btn === 'a') { if (spot < 2) { spot++; sfx('move'); } else saveName(); }
+  }
 
   function begin() {
     bannerFor = 0;
@@ -211,6 +236,8 @@ export function mountGame(canvas, def, { best = 0, onGameOver, onStart, onQuit }
       if (btn === 'up' || btn === 'down') { mode = (mode + (btn === 'up' ? def.modes.length - 1 : 1)) % def.modes.length; sfx('move'); }
       if (btn === 'a') begin();
       if (btn === 'b') quit();
+    } else if (screen === 'name') {
+      if (t > 0.8) nameButton(btn); // not the last jump of the game
     } else if (screen === 'over') {
       if (btn === 'a' && t > 0.8) begin();
       if (btn === 'b') quit();
@@ -221,6 +248,7 @@ export function mountGame(canvas, def, { best = 0, onGameOver, onStart, onQuit }
 
   /** Back to the page: a running game waits, paused, until start() is called. */
   function leave() {
+    if (screen === 'name') saveName();
     if (screen === 'play' || screen === 'pause') { screen = 'pause'; Input.release(); }
     else quit();
   }
@@ -260,6 +288,18 @@ export function mountGame(canvas, def, { best = 0, onGameOver, onStart, onQuit }
       box(ctx, 0, 84, W, 24, 'rgba(0,0,0,.75)');
       text(ctx, banner, W / 2, 92, C.white, 'center');
     }
+    if (screen === 'name') {
+      box(ctx, 0, TOP, W, H - TOP, 'rgba(0,0,8,.86)');
+      text(ctx, 'NEW HIGH SCORE!', W / 2, 34, C.gold, 'center');
+      text(ctx, pad(game.score), W / 2, 52, C.white, 'center');
+      initials.forEach((l, i) => {
+        const x = 80 + i * 48, on = i === spot;
+        text(ctx, l, x, 88, on ? C.green : C.white, 'center', 24);
+        if (on) { text(ctx, '▲', x, 74, C.green, 'center'); text(ctx, '▼', x, 118, C.green, 'center'); }
+      });
+      text(ctx, 'PUT IN YOUR INITIALS', W / 2, 142, C.blue, 'center');
+      text(ctx, 'A: OK   B: BACK', W / 2, 160, C.blue, 'center');
+    }
     if (screen === 'pause' || screen === 'over') {
       box(ctx, 0, TOP, W, H - TOP, 'rgba(0,0,8,.78)');
       if (screen === 'pause') {
@@ -284,6 +324,7 @@ export function mountGame(canvas, def, { best = 0, onGameOver, onStart, onQuit }
       if (bannerFor > 0) bannerFor -= dt;
       else game.update(dt);
     }
+    if (screen === 'name' && t > 0.8 && (Input.held.up || Input.held.down) && (repeat -= dt) <= 0) { turnLetter(Input.held.up ? 1 : -1); repeat = 0.11; }
     draw();
     raf = requestAnimationFrame(frame);
   }
@@ -296,8 +337,13 @@ export function mountGame(canvas, def, { best = 0, onGameOver, onStart, onQuit }
   const down = e => { if (screen === 'play') { pointers.set(e.pointerId, toGame(e)); canvas.setPointerCapture?.(e.pointerId); } };
   const move = e => { if (screen === 'play' && (e.pointerType === 'mouse' || pointers.has(e.pointerId))) pointers.set(e.pointerId, toGame(e)); };
   const up   = e => pointers.delete(e.pointerId);
-  const click = () => {
+  const click = e => {
     if (screen === 'play') game.press?.('a');
+    else if (screen === 'name') { // tap a letter to change it
+      if (t < 0.8) return;
+      const { x, y } = toGame(e), i = Math.round((x - 80) / 48);
+      if (y > 66 && y < 134 && i >= 0 && i < 3) { spot = i; turnLetter(y > 100 ? -1 : 1); }
+    }
     else if (screen === 'modes') begin();
     else start();
   };
@@ -318,6 +364,7 @@ export function mountGame(canvas, def, { best = 0, onGameOver, onStart, onQuit }
     get screen() { return screen; },
     get game() { return game; },
     stop() {
+      if (screen === 'name') saveName();
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', hide);
       window.removeEventListener('blur', hide);
